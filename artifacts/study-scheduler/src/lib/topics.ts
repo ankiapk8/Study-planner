@@ -99,6 +99,53 @@ function assignDates(
   });
 }
 
+export interface ScheduledItem {
+  topic: Topic;
+  subjectLabel: string;
+  parentLabel: string;
+  firstDate: Date;
+  secondDate: Date;
+}
+
+export function computeSchedule(groups: SubjectGroup[]): ScheduledItem[] {
+  const allEntries: {
+    topic: Topic;
+    subjectLabel: string;
+    parentLabel: string;
+    priorityOrder: number;
+    groupIndex: number;
+  }[] = [];
+
+  groups.forEach((group, gi) => {
+    loadTopics(group.storageKey).forEach(topic => {
+      allEntries.push({
+        topic,
+        subjectLabel: group.subjectLabel,
+        parentLabel: group.parentLabel,
+        priorityOrder: PRIORITY_ORDER[topic.priority],
+        groupIndex: gi,
+      });
+    });
+  });
+
+  if (allEntries.length === 0) return [];
+
+  allEntries.sort((a, b) => {
+    if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
+    return a.topic.name.localeCompare(b.topic.name);
+  });
+
+  const scheduled = assignDates(allEntries.map(e => e.topic), new Date(2026, 3, 1), 30);
+  return scheduled.map(({ topic, firstDate, secondDate }, i) => ({
+    topic,
+    subjectLabel: allEntries[i].subjectLabel,
+    parentLabel: allEntries[i].parentLabel,
+    firstDate,
+    secondDate,
+  }));
+}
+
 export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parentLabel: string): string {
   if (topics.length === 0) return "";
 
