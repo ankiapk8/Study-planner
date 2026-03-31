@@ -202,7 +202,7 @@ export default function Home() {
                 <span className="text-sm font-semibold text-foreground">Separate Files</span>
               </div>
               <p className="text-xs text-muted-foreground mb-3">
-                One CSV per subject — dates from the shared schedule, each file goes into its own Notion page.
+                One CSV per sub-subject (Dermatology, Forensic, ENT…) — dates from the shared schedule. Import each into its own nested Notion page.
               </p>
               <Button
                 size="sm"

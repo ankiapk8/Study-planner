@@ -261,6 +261,7 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
     topic: Topic;
     subjectLabel: string;
     parentLabel: string;
+    storageKey: string;
     priorityOrder: number;
     groupIndex: number;
   }[] = [];
@@ -272,6 +273,7 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
         topic,
         subjectLabel: group.subjectLabel,
         parentLabel: group.parentLabel,
+        storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
         groupIndex: gi,
       });
@@ -288,28 +290,19 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
 
   const scheduled = assignDates(allEntries.map(e => e.topic), start, 30);
 
-  const byParent = new Map<string, { topic: Topic; subjectLabel: string; parentLabel: string; firstDate: Date; secondDate: Date }[]>();
+  const byKey = new Map<string, { topic: Topic; subjectLabel: string; parentLabel: string; firstDate: Date; secondDate: Date }[]>();
 
   scheduled.forEach(({ topic, firstDate, secondDate }, i) => {
     const entry = allEntries[i];
-    const key = entry.parentLabel;
-    if (!byParent.has(key)) byParent.set(key, []);
-    byParent.get(key)!.push({ topic, subjectLabel: entry.subjectLabel, parentLabel: entry.parentLabel, firstDate, secondDate });
+    const key = entry.storageKey;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key)!.push({ topic, subjectLabel: entry.subjectLabel, parentLabel: entry.parentLabel, firstDate, secondDate });
   });
-
-  const PARENT_ORDER = ["Sub Medicine", "Psychiatric", "Sub Surgery", "Pediatric", "Gynecology"];
-  const FILENAME_MAP: Record<string, string> = {
-    "Sub Medicine": "sub-medicine-april-2026.csv",
-    "Psychiatric": "psychiatric-april-2026.csv",
-    "Sub Surgery": "sub-surgery-april-2026.csv",
-    "Pediatric": "pediatric-april-2026.csv",
-    "Gynecology": "gynecology-april-2026.csv",
-  };
 
   const result: SeparatedCSV[] = [];
 
-  PARENT_ORDER.forEach(parent => {
-    const entries = byParent.get(parent);
+  groups.forEach(group => {
+    const entries = byKey.get(group.storageKey);
     if (!entries || entries.length === 0) return;
 
     const rows = entries.map(({ topic, subjectLabel, parentLabel, firstDate, secondDate }) =>
@@ -332,9 +325,9 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
     );
 
     result.push({
-      filename: FILENAME_MAP[parent] ?? `${parent.toLowerCase().replace(/\s/g, "-")}-april-2026.csv`,
+      filename: `${group.subjectLabel.toLowerCase().replace(/\s/g, "-")}-april-2026.csv`,
       csv: [csvRow(NOTION_HEADERS), ...rows].join("\n"),
-      parentLabel: parent,
+      parentLabel: group.subjectLabel,
       topicCount: entries.length,
     });
   });
