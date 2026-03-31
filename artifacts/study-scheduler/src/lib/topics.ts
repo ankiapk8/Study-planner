@@ -133,6 +133,59 @@ export interface SubjectGroup {
   storageKey: string;
 }
 
+export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): string {
+  const entries: {
+    topic: Topic;
+    subjectLabel: string;
+    priorityOrder: number;
+    groupIndex: number;
+  }[] = [];
+
+  groups.forEach((group, gi) => {
+    const topics = loadTopics(group.storageKey);
+    topics.forEach(topic => {
+      entries.push({
+        topic,
+        subjectLabel: group.subjectLabel,
+        priorityOrder: PRIORITY_ORDER[topic.priority],
+        groupIndex: gi,
+      });
+    });
+  });
+
+  if (entries.length === 0) return "";
+
+  entries.sort((a, b) => {
+    if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
+    return a.topic.name.localeCompare(b.topic.name);
+  });
+
+  const scheduled = assignDates(entries.map(e => e.topic), new Date(2026, 3, 1), 30);
+
+  const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
+    const entry = entries[i];
+    return csvRow([
+      topic.name,
+      entry.subjectLabel,
+      parentLabel,
+      topic.filesAndMedia,
+      topic.videoLink,
+      topic.universityLecturer,
+      topic.amboss,
+      isoDate(firstDate),
+      isoDate(secondDate),
+      topic.notes,
+      topic.status,
+      topic.difficultyLevel,
+      topic.priority,
+      topic.from,
+    ]);
+  });
+
+  return [csvRow(NOTION_HEADERS), ...rows].join("\n");
+}
+
 export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
   const start = new Date(2026, 3, 1);
 
