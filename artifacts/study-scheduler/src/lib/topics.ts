@@ -247,6 +247,101 @@ export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
   return [csvRow(NOTION_HEADERS), ...rows].join("\n");
 }
 
+export interface SeparatedCSV {
+  filename: string;
+  csv: string;
+  parentLabel: string;
+  topicCount: number;
+}
+
+export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
+  const start = new Date(2026, 3, 1);
+
+  const allEntries: {
+    topic: Topic;
+    subjectLabel: string;
+    parentLabel: string;
+    priorityOrder: number;
+    groupIndex: number;
+  }[] = [];
+
+  groups.forEach((group, gi) => {
+    const topics = loadTopics(group.storageKey);
+    topics.forEach(topic => {
+      allEntries.push({
+        topic,
+        subjectLabel: group.subjectLabel,
+        parentLabel: group.parentLabel,
+        priorityOrder: PRIORITY_ORDER[topic.priority],
+        groupIndex: gi,
+      });
+    });
+  });
+
+  if (allEntries.length === 0) return [];
+
+  allEntries.sort((a, b) => {
+    if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
+    return a.topic.name.localeCompare(b.topic.name);
+  });
+
+  const scheduled = assignDates(allEntries.map(e => e.topic), start, 30);
+
+  const byParent = new Map<string, { topic: Topic; subjectLabel: string; parentLabel: string; firstDate: Date; secondDate: Date }[]>();
+
+  scheduled.forEach(({ topic, firstDate, secondDate }, i) => {
+    const entry = allEntries[i];
+    const key = entry.parentLabel;
+    if (!byParent.has(key)) byParent.set(key, []);
+    byParent.get(key)!.push({ topic, subjectLabel: entry.subjectLabel, parentLabel: entry.parentLabel, firstDate, secondDate });
+  });
+
+  const PARENT_ORDER = ["Sub Medicine", "Psychiatric", "Sub Surgery", "Pediatric", "Gynecology"];
+  const FILENAME_MAP: Record<string, string> = {
+    "Sub Medicine": "sub-medicine-april-2026.csv",
+    "Psychiatric": "psychiatric-april-2026.csv",
+    "Sub Surgery": "sub-surgery-april-2026.csv",
+    "Pediatric": "pediatric-april-2026.csv",
+    "Gynecology": "gynecology-april-2026.csv",
+  };
+
+  const result: SeparatedCSV[] = [];
+
+  PARENT_ORDER.forEach(parent => {
+    const entries = byParent.get(parent);
+    if (!entries || entries.length === 0) return;
+
+    const rows = entries.map(({ topic, subjectLabel, parentLabel, firstDate, secondDate }) =>
+      csvRow([
+        topic.name,
+        subjectLabel,
+        parentLabel,
+        topic.filesAndMedia,
+        topic.videoLink,
+        topic.universityLecturer,
+        topic.amboss,
+        isoDate(firstDate),
+        isoDate(secondDate),
+        topic.notes,
+        topic.status,
+        topic.difficultyLevel,
+        topic.priority,
+        topic.from,
+      ])
+    );
+
+    result.push({
+      filename: FILENAME_MAP[parent] ?? `${parent.toLowerCase().replace(/\s/g, "-")}-april-2026.csv`,
+      csv: [csvRow(NOTION_HEADERS), ...rows].join("\n"),
+      parentLabel: parent,
+      topicCount: entries.length,
+    });
+  });
+
+  return result;
+}
+
 export function downloadCSV(content: string, filename: string) {
   const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);

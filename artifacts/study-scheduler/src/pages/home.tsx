@@ -3,12 +3,20 @@ import { useLocation } from "wouter";
 import {
   loadTopics,
   generateAllSubjectsCSV,
-  generateGroupCSV,
+  generateSeparatedCSVs,
   downloadCSV,
   ALL_SUBJECT_GROUPS,
   type SubjectGroup,
 } from "@/lib/topics";
-import { BookOpen, ChevronRight, Download, FileSpreadsheet, CheckCircle2 } from "lucide-react";
+import {
+  BookOpen,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  CheckCircle2,
+  Files,
+  Loader2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SubjectConfig {
@@ -21,7 +29,6 @@ interface SubjectConfig {
   text: string;
   keys: string[];
   groups: SubjectGroup[];
-  filename: string;
 }
 
 const SUBJECTS: SubjectConfig[] = [
@@ -35,13 +42,12 @@ const SUBJECTS: SubjectConfig[] = [
     text: "text-blue-700",
     keys: ["dermatology", "family", "emergency", "forensic", "radiology"],
     groups: [
-      { storageKey: "dermatology", subjectLabel: "Dermatology" },
-      { storageKey: "family", subjectLabel: "Family" },
-      { storageKey: "emergency", subjectLabel: "Emergency" },
-      { storageKey: "forensic", subjectLabel: "Forensic" },
-      { storageKey: "radiology", subjectLabel: "Radiology" },
+      { storageKey: "dermatology", subjectLabel: "Dermatology", parentLabel: "Sub Medicine" },
+      { storageKey: "family", subjectLabel: "Family", parentLabel: "Sub Medicine" },
+      { storageKey: "emergency", subjectLabel: "Emergency", parentLabel: "Sub Medicine" },
+      { storageKey: "forensic", subjectLabel: "Forensic", parentLabel: "Sub Medicine" },
+      { storageKey: "radiology", subjectLabel: "Radiology", parentLabel: "Sub Medicine" },
     ],
-    filename: "sub-medicine-april-2026.csv",
   },
   {
     label: "Psychiatric",
@@ -52,8 +58,7 @@ const SUBJECTS: SubjectConfig[] = [
     border: "border-purple-200",
     text: "text-purple-700",
     keys: ["psychiatric"],
-    groups: [{ storageKey: "psychiatric", subjectLabel: "Psychiatric" }],
-    filename: "psychiatric-april-2026.csv",
+    groups: [{ storageKey: "psychiatric", subjectLabel: "Psychiatric", parentLabel: "Psychiatric" }],
   },
   {
     label: "Sub Surgery",
@@ -65,13 +70,12 @@ const SUBJECTS: SubjectConfig[] = [
     text: "text-orange-700",
     keys: ["ent", "ophthalmology", "orthopedic", "neurosurgery", "urology"],
     groups: [
-      { storageKey: "ent", subjectLabel: "ENT" },
-      { storageKey: "ophthalmology", subjectLabel: "Ophthalmology" },
-      { storageKey: "orthopedic", subjectLabel: "Orthopedic" },
-      { storageKey: "neurosurgery", subjectLabel: "Neurosurgery" },
-      { storageKey: "urology", subjectLabel: "Urology" },
+      { storageKey: "ent", subjectLabel: "ENT", parentLabel: "Sub Surgery" },
+      { storageKey: "ophthalmology", subjectLabel: "Ophthalmology", parentLabel: "Sub Surgery" },
+      { storageKey: "orthopedic", subjectLabel: "Orthopedic", parentLabel: "Sub Surgery" },
+      { storageKey: "neurosurgery", subjectLabel: "Neurosurgery", parentLabel: "Sub Surgery" },
+      { storageKey: "urology", subjectLabel: "Urology", parentLabel: "Sub Surgery" },
     ],
-    filename: "sub-surgery-april-2026.csv",
   },
   {
     label: "Pediatric",
@@ -82,8 +86,7 @@ const SUBJECTS: SubjectConfig[] = [
     border: "border-green-200",
     text: "text-green-700",
     keys: ["pediatric"],
-    groups: [{ storageKey: "pediatric", subjectLabel: "Pediatric" }],
-    filename: "pediatric-april-2026.csv",
+    groups: [{ storageKey: "pediatric", subjectLabel: "Pediatric", parentLabel: "Pediatric" }],
   },
   {
     label: "Gynecology",
@@ -94,15 +97,17 @@ const SUBJECTS: SubjectConfig[] = [
     border: "border-pink-200",
     text: "text-pink-700",
     keys: ["gynecology"],
-    groups: [{ storageKey: "gynecology", subjectLabel: "Gynecology" }],
-    filename: "gynecology-april-2026.csv",
+    groups: [{ storageKey: "gynecology", subjectLabel: "Gynecology", parentLabel: "Gynecology" }],
   },
 ];
 
+type ExportMode = "idle" | "downloading" | "done";
+
 export default function Home() {
   const [, setLocation] = useLocation();
-  const [exportedAll, setExportedAll] = useState(false);
-  const [exportedSubject, setExportedSubject] = useState<string | null>(null);
+  const [exportAllState, setExportAllState] = useState<ExportMode>("idle");
+  const [exportSepState, setExportSepState] = useState<ExportMode>("idle");
+  const [downloadProgress, setDownloadProgress] = useState<string[]>([]);
 
   const getCount = (keys: string[]) =>
     keys.reduce((sum, k) => sum + loadTopics(k).length, 0);
@@ -113,17 +118,29 @@ export default function Home() {
     const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS);
     if (!csv) return;
     downloadCSV(csv, "final-year-revision-schedule-april-2026.csv");
-    setExportedAll(true);
-    setTimeout(() => setExportedAll(false), 3000);
+    setExportAllState("done");
+    setTimeout(() => setExportAllState("idle"), 3000);
   };
 
-  const handleExportSubject = (subject: SubjectConfig, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const csv = generateGroupCSV(subject.groups, subject.label);
-    if (!csv) return;
-    downloadCSV(csv, subject.filename);
-    setExportedSubject(subject.label);
-    setTimeout(() => setExportedSubject(null), 3000);
+  const handleExportSeparated = async () => {
+    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS);
+    if (files.length === 0) return;
+
+    setExportSepState("downloading");
+    setDownloadProgress([]);
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      await new Promise<void>(resolve => setTimeout(resolve, i === 0 ? 0 : 600));
+      downloadCSV(file.csv, file.filename);
+      setDownloadProgress(prev => [...prev, file.parentLabel]);
+    }
+
+    setExportSepState("done");
+    setTimeout(() => {
+      setExportSepState("idle");
+      setDownloadProgress([]);
+    }, 4000);
   };
 
   return (
@@ -144,29 +161,97 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="mb-6 rounded-xl border-2 border-primary/20 bg-primary/5 p-5">
-          <div className="flex items-start gap-4">
-            <FileSpreadsheet className="w-8 h-8 text-primary mt-0.5 shrink-0" />
-            <div className="flex-1">
-              <h2 className="font-semibold text-foreground">Export Full Revision Schedule</h2>
-              <p className="text-sm text-muted-foreground mt-0.5 mb-3">
-                One Notion-ready CSV with <strong>all subjects combined</strong>. Topics sorted by priority
-                (High first), First Study Date distributed across <strong>April 1–30, 2026</strong>, Revision +14 days.
+        <div className="mb-6 rounded-xl border-2 border-primary/20 bg-primary/5 p-5 space-y-4">
+          <div className="flex items-start gap-3">
+            <FileSpreadsheet className="w-6 h-6 text-primary mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-semibold text-foreground">Export Revision Schedule</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Dates are calculated from <strong>all topics combined</strong> — one shared April 2026 calendar,
+                sorted by priority (High first). Topics spread evenly across April 1–30, Second Study = +14 days.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border border-primary/15 bg-white p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <Download className="w-4 h-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">Single File</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">
+                All subjects in one CSV — best for a single Notion database.
               </p>
               <Button
+                size="sm"
                 onClick={handleExportAll}
-                disabled={totalTopics === 0}
-                className="gap-2"
+                disabled={totalTopics === 0 || exportAllState === "downloading"}
+                className="w-full gap-2"
               >
-                {exportedAll ? (
+                {exportAllState === "done" ? (
                   <><CheckCircle2 className="w-4 h-4" /> Downloaded!</>
                 ) : (
-                  <><Download className="w-4 h-4" /> Export All Subjects</>
+                  <><Download className="w-4 h-4" /> Export All in One File</>
                 )}
               </Button>
-              {totalTopics === 0 && (
-                <p className="text-xs text-muted-foreground mt-2">Add topics to subjects below first.</p>
+            </div>
+
+            <div className="rounded-lg border border-primary/15 bg-white p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <Files className="w-4 h-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">Separate Files</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">
+                One CSV per subject — dates from the shared schedule, each file goes into its own Notion page.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleExportSeparated}
+                disabled={totalTopics === 0 || exportSepState === "downloading"}
+                className="w-full gap-2"
+              >
+                {exportSepState === "downloading" ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Downloading…</>
+                ) : exportSepState === "done" ? (
+                  <><CheckCircle2 className="w-4 h-4 text-green-600" /> All Files Downloaded!</>
+                ) : (
+                  <><Files className="w-4 h-4" /> Export Separate Files</>
+                )}
+              </Button>
+
+              {exportSepState === "downloading" && downloadProgress.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {downloadProgress.map(label => (
+                    <span key={label} className="text-xs bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> {label}
+                    </span>
+                  ))}
+                </div>
               )}
+
+              {exportSepState === "done" && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {downloadProgress.map(label => (
+                    <span key={label} className="text-xs bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> {label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {totalTopics === 0 && (
+            <p className="text-xs text-muted-foreground text-center">Add topics to subjects below to enable export.</p>
+          )}
+
+          <div className="border-t border-primary/10 pt-3">
+            <p className="text-xs text-muted-foreground mb-1.5 font-medium">CSV columns (Notion-ready):</p>
+            <div className="flex flex-wrap gap-1">
+              {["Name", "Subject", "Parent Subject", "Files and Media", "Video Link", "University Lecturer", "Amboss", "First Study Date", "Second Study Date", "Notes", "Status", "Difficulty Level", "Priority", "From"].map(col => (
+                <span key={col} className="text-xs bg-white border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
+              ))}
             </div>
           </div>
         </div>
@@ -176,53 +261,32 @@ export default function Home() {
         <div className="grid grid-cols-1 gap-3">
           {SUBJECTS.map(subject => {
             const count = getCount(subject.keys);
-            const justExported = exportedSubject === subject.label;
             return (
-              <div
+              <button
                 key={subject.path}
-                className={`rounded-xl border ${subject.border} ${subject.bg} px-5 py-4 flex items-center justify-between shadow-sm`}
+                onClick={() => setLocation(subject.path)}
+                className={`w-full text-left rounded-xl border ${subject.border} ${subject.bg} px-5 py-4 flex items-center justify-between hover:opacity-80 transition-opacity shadow-sm group`}
               >
-                <button
-                  onClick={() => setLocation(subject.path)}
-                  className="flex items-center gap-4 flex-1 min-w-0 text-left group"
-                >
-                  <span className="text-3xl shrink-0">{subject.icon}</span>
-                  <div className="min-w-0">
+                <div className="flex items-center gap-4">
+                  <span className="text-3xl">{subject.icon}</span>
+                  <div>
                     <h2 className={`text-base font-semibold ${subject.text} flex items-center gap-1`}>
                       {subject.label}
                       <ChevronRight className="w-4 h-4 opacity-50 group-hover:translate-x-0.5 transition-transform" />
                     </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{subject.description}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{subject.description}</p>
                     <p className={`text-xs font-medium mt-0.5 ${subject.text}`}>
                       {count} topic{count !== 1 ? "s" : ""}
                     </p>
                   </div>
-                </button>
-
-                <button
-                  onClick={(e) => handleExportSubject(subject, e)}
-                  disabled={count === 0}
-                  title={count === 0 ? "Add topics first" : `Export ${subject.label} CSV`}
-                  className={`ml-3 shrink-0 flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors
-                    ${count === 0
-                      ? "opacity-40 cursor-not-allowed border-transparent bg-transparent text-muted-foreground"
-                      : justExported
-                        ? "border-green-300 bg-green-50 text-green-700"
-                        : `${subject.border} bg-white/80 hover:bg-white ${subject.text}`
-                    }`}
-                >
-                  {justExported
-                    ? <><CheckCircle2 className="w-3.5 h-3.5" /> Done!</>
-                    : <><Download className="w-3.5 h-3.5" /> Export CSV</>
-                  }
-                </button>
-              </div>
+                </div>
+              </button>
             );
           })}
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
-          Click a subject name to manage its topics · Click <strong>Export CSV</strong> to download that subject only.
+          Click a subject to add and manage topics.
         </p>
       </div>
     </div>
