@@ -9,8 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Topic, Status, Difficulty, Priority,
   DEFAULT_TOPIC, generateId, loadTopics, saveTopics,
-  generateScheduleCSV, downloadCSV,
+  generateSubjectCSV, downloadCSV,
   STATUS_COLORS, PRIORITY_COLORS, DIFFICULTY_COLORS,
+  NOTION_HEADERS,
 } from "@/lib/topics";
 
 interface TopicFormProps {
@@ -186,10 +187,11 @@ function TopicForm({ initial, subject, onSave, onClose }: TopicFormProps) {
 interface TopicManagerProps {
   storageKey: string;
   subjectLabel: string;
+  parentLabel: string;
   accentClass?: string;
 }
 
-export default function TopicManager({ storageKey, subjectLabel, accentClass = "text-primary" }: TopicManagerProps) {
+export default function TopicManager({ storageKey, subjectLabel, parentLabel, accentClass = "text-primary" }: TopicManagerProps) {
   const [topics, setTopics] = useState<Topic[]>(() => loadTopics(storageKey));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
@@ -212,21 +214,11 @@ export default function TopicManager({ storageKey, subjectLabel, accentClass = "
 
   const deleteTopic = (id: string) => setTopics(prev => prev.filter(t => t.id !== id));
 
-  const openEdit = (topic: Topic) => {
-    setEditingTopic(topic);
-    setDialogOpen(true);
-  };
-
-  const openAdd = () => {
-    setEditingTopic(null);
-    setDialogOpen(true);
-  };
-
   const handleExport = () => {
-    const csv = generateScheduleCSV(topics, subjectLabel);
+    const csv = generateSubjectCSV(topics, subjectLabel, parentLabel);
     if (!csv) return;
     const slug = subjectLabel.toLowerCase().replace(/\s+/g, "-");
-    downloadCSV(csv, `${slug}-revision-schedule-april-2026.csv`);
+    downloadCSV(csv, `${slug}-revision-april-2026.csv`);
   };
 
   const notStarted = topics.filter(t => t.status === "Not Started").length;
@@ -234,25 +226,23 @@ export default function TopicManager({ storageKey, subjectLabel, accentClass = "
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-5">
-        <div className="grid grid-cols-3 gap-3 flex-1">
-          <div className="rounded-lg border bg-card p-3 shadow-sm" data-testid="stat-total">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Topics</p>
-            <p className="text-2xl font-bold text-foreground mt-0.5">{topics.length}</p>
-          </div>
-          <div className="rounded-lg border bg-card p-3 shadow-sm" data-testid="stat-not-started">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Not Started</p>
-            <p className="text-2xl font-bold text-gray-500 mt-0.5">{notStarted}</p>
-          </div>
-          <div className="rounded-lg border bg-card p-3 shadow-sm" data-testid="stat-high">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">High Priority</p>
-            <p className="text-2xl font-bold text-red-500 mt-0.5">{highPriority}</p>
-          </div>
+      <div className="grid grid-cols-3 gap-3 mb-5">
+        <div className="rounded-lg border bg-card p-3 shadow-sm" data-testid="stat-total">
+          <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Topics</p>
+          <p className="text-2xl font-bold text-foreground mt-0.5">{topics.length}</p>
+        </div>
+        <div className="rounded-lg border bg-card p-3 shadow-sm" data-testid="stat-not-started">
+          <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Not Started</p>
+          <p className="text-2xl font-bold text-gray-500 mt-0.5">{notStarted}</p>
+        </div>
+        <div className="rounded-lg border bg-card p-3 shadow-sm" data-testid="stat-high">
+          <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">High Priority</p>
+          <p className="text-2xl font-bold text-red-500 mt-0.5">{highPriority}</p>
         </div>
       </div>
 
       <div className="flex items-center gap-3 mb-4">
-        <Button onClick={openAdd} data-testid="button-add-topic">
+        <Button onClick={() => { setEditingTopic(null); setDialogOpen(true); }} data-testid="button-add-topic">
           <PlusCircle className="w-4 h-4 mr-2" />
           Add Topic
         </Button>
@@ -271,8 +261,9 @@ export default function TopicManager({ storageKey, subjectLabel, accentClass = "
         <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 flex items-start gap-2 text-sm text-blue-700">
           <Calendar className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
-            <strong>{topics.length}</strong> topics will be distributed across <strong>April 1–30, 2026</strong>.
-            First Study + Revision (14 days later). Sorted by priority: High first.
+            <strong>{topics.length}</strong> topics spread across <strong>April 1–30, 2026</strong>.
+            Dates in <strong>YYYY-MM-DD</strong> format (Notion-ready). Sorted High → Medium → Low priority.
+            Revision date = +14 days.
           </span>
         </div>
       )}
@@ -282,9 +273,7 @@ export default function TopicManager({ storageKey, subjectLabel, accentClass = "
           <div className="flex flex-col items-center justify-center py-14 text-muted-foreground gap-3">
             <FileText className="w-10 h-10 opacity-25" />
             <p className="font-medium">No topics yet</p>
-            <p className="text-sm text-center max-w-xs">
-              Click "Add Topic" to add your first topic for {subjectLabel}.
-            </p>
+            <p className="text-sm text-center max-w-xs">Click "Add Topic" to add your first topic for {subjectLabel}.</p>
           </div>
         ) : (
           <div className="divide-y">
@@ -297,33 +286,21 @@ export default function TopicManager({ storageKey, subjectLabel, accentClass = "
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm text-foreground">{topic.name}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[topic.status]}`}>
-                      {topic.status}
-                    </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${PRIORITY_COLORS[topic.priority]}`}>
-                      {topic.priority}
-                    </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${DIFFICULTY_COLORS[topic.difficultyLevel]}`}>
-                      {topic.difficultyLevel}
-                    </span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[topic.status]}`}>{topic.status}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${PRIORITY_COLORS[topic.priority]}`}>{topic.priority}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${DIFFICULTY_COLORS[topic.difficultyLevel]}`}>{topic.difficultyLevel}</span>
                   </div>
                   <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
                     {topic.universityLecturer && <span>{topic.universityLecturer}</span>}
                     {topic.from && <span>From: {topic.from}</span>}
-                    {topic.filesAndMedia && (
-                      <a href={topic.filesAndMedia} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Files</a>
-                    )}
-                    {topic.videoLink && (
-                      <a href={topic.videoLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Video</a>
-                    )}
-                    {topic.amboss && (
-                      <a href={topic.amboss} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Amboss</a>
-                    )}
+                    {topic.filesAndMedia && <a href={topic.filesAndMedia} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Files</a>}
+                    {topic.videoLink && <a href={topic.videoLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Video</a>}
+                    {topic.amboss && <a href={topic.amboss} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Amboss</a>}
                     {topic.notes && <span className="truncate max-w-[160px]">Note: {topic.notes}</span>}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 ml-3 shrink-0">
-                  <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-primary" onClick={() => openEdit(topic)} data-testid={`button-edit-${topic.id}`}>
+                  <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-primary" onClick={() => { setEditingTopic(topic); setDialogOpen(true); }} data-testid={`button-edit-${topic.id}`}>
                     <Edit2 className="w-3.5 h-3.5" />
                   </Button>
                   <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => deleteTopic(topic.id)} data-testid={`button-delete-${topic.id}`}>
@@ -337,12 +314,12 @@ export default function TopicManager({ storageKey, subjectLabel, accentClass = "
       </div>
 
       <div className="mt-4 rounded-lg border bg-card p-3 shadow-sm">
-        <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-2">
           <AlertCircle className="w-3.5 h-3.5" />
-          CSV columns match your Notion template:
+          Notion-ready CSV columns:
         </p>
         <div className="flex flex-wrap gap-1">
-          {["Topic Name", "Subject", "Files and Media", "Video Link", "University Lecturer", "Amboss", "First Study Date", "Second Study Date", "Notes", "Status", "Difficulty Level", "Priority", "From"].map(col => (
+          {NOTION_HEADERS.map(col => (
             <span key={col} className="text-xs bg-muted px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
           ))}
         </div>

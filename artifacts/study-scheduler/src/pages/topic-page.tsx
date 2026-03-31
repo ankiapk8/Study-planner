@@ -6,64 +6,65 @@ import TopicManager from "@/components/topic-manager";
 interface TopicPageConfig {
   storageKey: string;
   label: string;
+  parentLabel: string;
   icon: string;
-  parentPath?: string;
-  parentLabel?: string;
-  accentClass?: string;
+  parentPath: string;
+  parentNavLabel: string;
+  accentClass: string;
 }
 
 const CONFIGS: Record<string, TopicPageConfig> = {
   "/sub-medicine/dermatology": {
-    storageKey: "dermatology", label: "Dermatology", icon: "🤚",
-    parentPath: "/sub-medicine", parentLabel: "Sub Medicine", accentClass: "text-rose-700",
+    storageKey: "dermatology", label: "Dermatology", parentLabel: "Sub Medicine",
+    icon: "🤚", parentPath: "/sub-medicine", parentNavLabel: "Sub Medicine", accentClass: "text-rose-700",
   },
   "/sub-medicine/family": {
-    storageKey: "family", label: "Family", icon: "👨‍👩‍👧",
-    parentPath: "/sub-medicine", parentLabel: "Sub Medicine", accentClass: "text-green-700",
+    storageKey: "family", label: "Family", parentLabel: "Sub Medicine",
+    icon: "👨‍👩‍👧", parentPath: "/sub-medicine", parentNavLabel: "Sub Medicine", accentClass: "text-green-700",
   },
   "/sub-medicine/emergency": {
-    storageKey: "emergency", label: "Emergency", icon: "🚨",
-    parentPath: "/sub-medicine", parentLabel: "Sub Medicine", accentClass: "text-orange-700",
+    storageKey: "emergency", label: "Emergency", parentLabel: "Sub Medicine",
+    icon: "🚨", parentPath: "/sub-medicine", parentNavLabel: "Sub Medicine", accentClass: "text-orange-700",
   },
   "/sub-medicine/forensic": {
-    storageKey: "forensic", label: "Forensic", icon: "👽",
-    parentPath: "/sub-medicine", parentLabel: "Sub Medicine", accentClass: "text-purple-700",
+    storageKey: "forensic", label: "Forensic", parentLabel: "Sub Medicine",
+    icon: "👽", parentPath: "/sub-medicine", parentNavLabel: "Sub Medicine", accentClass: "text-purple-700",
   },
   "/sub-medicine/radiology": {
-    storageKey: "radiology", label: "Radiology", icon: "🦴",
-    parentPath: "/sub-medicine", parentLabel: "Sub Medicine", accentClass: "text-blue-700",
+    storageKey: "radiology", label: "Radiology", parentLabel: "Sub Medicine",
+    icon: "🦴", parentPath: "/sub-medicine", parentNavLabel: "Sub Medicine", accentClass: "text-blue-700",
   },
   "/psychiatric": {
-    storageKey: "psychiatric", label: "Psychiatric", icon: "🧠",
-    parentPath: "/", parentLabel: "Home", accentClass: "text-purple-700",
+    storageKey: "psychiatric", label: "Psychiatric", parentLabel: "Psychiatric",
+    icon: "🧠", parentPath: "/", parentNavLabel: "Home", accentClass: "text-purple-700",
   },
   "/sub-surgery/ent": {
-    storageKey: "ent", label: "ENT", icon: "👂",
-    parentPath: "/sub-surgery", parentLabel: "Sub Surgery", accentClass: "text-amber-700",
+    storageKey: "ent", label: "ENT", parentLabel: "Sub Surgery",
+    icon: "👂", parentPath: "/sub-surgery", parentNavLabel: "Sub Surgery", accentClass: "text-amber-700",
   },
   "/sub-surgery/ophthalmology": {
-    storageKey: "ophthalmology", label: "Ophthalmology", icon: "👁️",
-    parentPath: "/sub-surgery", parentLabel: "Sub Surgery", accentClass: "text-cyan-700",
+    storageKey: "ophthalmology", label: "Ophthalmology", parentLabel: "Sub Surgery",
+    icon: "👁️", parentPath: "/sub-surgery", parentNavLabel: "Sub Surgery", accentClass: "text-cyan-700",
   },
   "/sub-surgery/orthopedic": {
-    storageKey: "orthopedic", label: "Orthopedic", icon: "🦴",
-    parentPath: "/sub-surgery", parentLabel: "Sub Surgery", accentClass: "text-indigo-700",
+    storageKey: "orthopedic", label: "Orthopedic", parentLabel: "Sub Surgery",
+    icon: "🦴", parentPath: "/sub-surgery", parentNavLabel: "Sub Surgery", accentClass: "text-indigo-700",
   },
   "/sub-surgery/neurosurgery": {
-    storageKey: "neurosurgery", label: "Neurosurgery", icon: "🧠",
-    parentPath: "/sub-surgery", parentLabel: "Sub Surgery", accentClass: "text-red-700",
+    storageKey: "neurosurgery", label: "Neurosurgery", parentLabel: "Sub Surgery",
+    icon: "🧠", parentPath: "/sub-surgery", parentNavLabel: "Sub Surgery", accentClass: "text-red-700",
   },
   "/sub-surgery/urology": {
-    storageKey: "urology", label: "Urology", icon: "🫘",
-    parentPath: "/sub-surgery", parentLabel: "Sub Surgery", accentClass: "text-teal-700",
+    storageKey: "urology", label: "Urology", parentLabel: "Sub Surgery",
+    icon: "🫘", parentPath: "/sub-surgery", parentNavLabel: "Sub Surgery", accentClass: "text-teal-700",
   },
   "/pediatric": {
-    storageKey: "pediatric", label: "Pediatric", icon: "👶",
-    parentPath: "/", parentLabel: "Home", accentClass: "text-green-700",
+    storageKey: "pediatric", label: "Pediatric", parentLabel: "Pediatric",
+    icon: "👶", parentPath: "/", parentNavLabel: "Home", accentClass: "text-green-700",
   },
   "/gynecology": {
-    storageKey: "gynecology", label: "Gynecology", icon: "🌸",
-    parentPath: "/", parentLabel: "Home", accentClass: "text-pink-700",
+    storageKey: "gynecology", label: "Gynecology", parentLabel: "Gynecology",
+    icon: "🌸", parentPath: "/", parentNavLabel: "Home", accentClass: "text-pink-700",
   },
 };
 
@@ -90,21 +91,16 @@ export default function TopicPage({ path }: TopicPageProps) {
     <div className="min-h-screen bg-background">
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center gap-3 mb-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setLocation(config.parentPath ?? "/")}
-            data-testid="button-back"
-          >
+          <Button variant="ghost" size="icon" onClick={() => setLocation(config.parentPath)} data-testid="button-back">
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
               <button className="hover:underline" onClick={() => setLocation("/")}>Home</button>
-              {config.parentPath && config.parentPath !== "/" && (
+              {config.parentPath !== "/" && (
                 <>
                   <span>/</span>
-                  <button className="hover:underline" onClick={() => setLocation(config.parentPath!)}>{config.parentLabel}</button>
+                  <button className="hover:underline" onClick={() => setLocation(config.parentPath)}>{config.parentNavLabel}</button>
                 </>
               )}
               <span>/</span>
@@ -120,6 +116,7 @@ export default function TopicPage({ path }: TopicPageProps) {
         <TopicManager
           storageKey={config.storageKey}
           subjectLabel={config.label}
+          parentLabel={config.parentLabel}
           accentClass={config.accentClass}
         />
       </div>

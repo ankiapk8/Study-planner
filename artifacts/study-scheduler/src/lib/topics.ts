@@ -47,74 +47,151 @@ export function saveTopics(key: string, topics: Topic[]): void {
   localStorage.setItem(`topics-${key}`, JSON.stringify(topics));
 }
 
-export function formatDate(date: Date): string {
-  return date.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
+export function isoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+const PRIORITY_ORDER: Record<Priority, number> = { High: 0, Medium: 1, Low: 2 };
+
+export const NOTION_HEADERS = [
+  "Name",
+  "Subject",
+  "Parent Subject",
+  "Files and Media",
+  "Video Link",
+  "University Lecturer",
+  "Amboss",
+  "First Study Date",
+  "Second Study Date",
+  "Notes",
+  "Status",
+  "Difficulty Level",
+  "Priority",
+  "From",
+];
+
+function csvRow(cells: string[]): string {
+  return cells.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",");
+}
+
+function assignDates(
+  topics: Topic[],
+  startDate: Date,
+  daysWindow: number
+): { topic: Topic; firstDate: Date; secondDate: Date }[] {
+  const n = topics.length;
+  return topics.map((topic, i) => {
+    const dayOffset =
+      n <= daysWindow
+        ? i
+        : Math.floor((i / n) * daysWindow);
+
+    const firstDate = new Date(startDate);
+    firstDate.setDate(startDate.getDate() + Math.min(dayOffset, daysWindow - 1));
+
+    const secondDate = new Date(firstDate);
+    secondDate.setDate(firstDate.getDate() + 14);
+
+    return { topic, firstDate, secondDate };
   });
 }
 
-export function generateScheduleCSV(topics: Topic[], subjectLabel: string): string {
+export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parentLabel: string): string {
   if (topics.length === 0) return "";
 
-  const startDate = new Date(2026, 3, 1);
+  const sorted = [...topics].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  const scheduled = assignDates(sorted, new Date(2026, 3, 1), 30);
 
-  const sorted = [...topics].sort((a, b) => {
-    const pOrder: Record<Priority, number> = { High: 0, Medium: 1, Low: 2 };
-    return pOrder[a.priority] - pOrder[b.priority];
-  });
-
-  const headers = [
-    "Topic Name",
-    "Subject",
-    "Files and Media",
-    "Video Link",
-    "University Lecturer",
-    "Amboss",
-    "First Study Date",
-    "Second Study Date",
-    "Notes",
-    "Status",
-    "Difficulty Level",
-    "Priority",
-    "From",
-  ];
-
-  const daysInMonth = 30;
-  const topicsCount = sorted.length;
-
-  const rows = sorted.map((topic, index) => {
-    const dayOffset = topicsCount <= daysInMonth
-      ? index
-      : Math.floor((index / topicsCount) * daysInMonth);
-
-    const firstStudyDate = new Date(startDate);
-    firstStudyDate.setDate(startDate.getDate() + Math.min(dayOffset, daysInMonth - 1));
-
-    const secondStudyDate = new Date(firstStudyDate);
-    secondStudyDate.setDate(firstStudyDate.getDate() + 14);
-
-    const cells = [
+  const rows = scheduled.map(({ topic, firstDate, secondDate }) =>
+    csvRow([
       topic.name,
       subjectLabel,
+      parentLabel,
       topic.filesAndMedia,
       topic.videoLink,
       topic.universityLecturer,
       topic.amboss,
-      formatDate(firstStudyDate),
-      formatDate(secondStudyDate),
+      isoDate(firstDate),
+      isoDate(secondDate),
       topic.notes,
       topic.status,
       topic.difficultyLevel,
       topic.priority,
       topic.from,
-    ];
+    ])
+  );
 
-    return cells.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",");
+  return [csvRow(NOTION_HEADERS), ...rows].join("\n");
+}
+
+export interface SubjectGroup {
+  parentLabel: string;
+  subjectLabel: string;
+  storageKey: string;
+}
+
+export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
+  const start = new Date(2026, 3, 1);
+
+  const allEntries: {
+    topic: Topic;
+    subjectLabel: string;
+    parentLabel: string;
+    priorityOrder: number;
+    groupIndex: number;
+  }[] = [];
+
+  groups.forEach((group, gi) => {
+    const topics = loadTopics(group.storageKey);
+    topics.forEach(topic => {
+      allEntries.push({
+        topic,
+        subjectLabel: group.subjectLabel,
+        parentLabel: group.parentLabel,
+        priorityOrder: PRIORITY_ORDER[topic.priority],
+        groupIndex: gi,
+      });
+    });
   });
 
-  return [headers.map(h => `"${h}"`).join(","), ...rows].join("\n");
+  if (allEntries.length === 0) return "";
+
+  allEntries.sort((a, b) => {
+    if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
+    return a.topic.name.localeCompare(b.topic.name);
+  });
+
+  const scheduled = assignDates(
+    allEntries.map(e => e.topic),
+    start,
+    30
+  );
+
+  const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
+    const entry = allEntries[i];
+    return csvRow([
+      topic.name,
+      entry.subjectLabel,
+      entry.parentLabel,
+      topic.filesAndMedia,
+      topic.videoLink,
+      topic.universityLecturer,
+      topic.amboss,
+      isoDate(firstDate),
+      isoDate(secondDate),
+      topic.notes,
+      topic.status,
+      topic.difficultyLevel,
+      topic.priority,
+      topic.from,
+    ]);
+  });
+
+  return [csvRow(NOTION_HEADERS), ...rows].join("\n");
 }
 
 export function downloadCSV(content: string, filename: string) {
@@ -145,3 +222,19 @@ export const DIFFICULTY_COLORS: Record<Difficulty, string> = {
   Medium: "bg-yellow-100 text-yellow-700",
   Hard: "bg-red-100 text-red-700",
 };
+
+export const ALL_SUBJECT_GROUPS: SubjectGroup[] = [
+  { parentLabel: "Sub Medicine", subjectLabel: "Dermatology", storageKey: "dermatology" },
+  { parentLabel: "Sub Medicine", subjectLabel: "Family", storageKey: "family" },
+  { parentLabel: "Sub Medicine", subjectLabel: "Emergency", storageKey: "emergency" },
+  { parentLabel: "Sub Medicine", subjectLabel: "Forensic", storageKey: "forensic" },
+  { parentLabel: "Sub Medicine", subjectLabel: "Radiology", storageKey: "radiology" },
+  { parentLabel: "Psychiatric", subjectLabel: "Psychiatric", storageKey: "psychiatric" },
+  { parentLabel: "Sub Surgery", subjectLabel: "ENT", storageKey: "ent" },
+  { parentLabel: "Sub Surgery", subjectLabel: "Ophthalmology", storageKey: "ophthalmology" },
+  { parentLabel: "Sub Surgery", subjectLabel: "Orthopedic", storageKey: "orthopedic" },
+  { parentLabel: "Sub Surgery", subjectLabel: "Neurosurgery", storageKey: "neurosurgery" },
+  { parentLabel: "Sub Surgery", subjectLabel: "Urology", storageKey: "urology" },
+  { parentLabel: "Pediatric", subjectLabel: "Pediatric", storageKey: "pediatric" },
+  { parentLabel: "Gynecology", subjectLabel: "Gynecology", storageKey: "gynecology" },
+];
