@@ -3,6 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
+import SubMedicine from "@/pages/sub-medicine";
+import SubSurgery from "@/pages/sub-surgery";
+import TopicPage from "@/pages/topic-page";
 
 const queryClient = new QueryClient();
 
@@ -10,6 +13,47 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/sub-medicine" component={SubMedicine} />
+      <Route path="/sub-surgery" component={SubSurgery} />
+      <Route path="/sub-medicine/dermatology">
+        {() => <TopicPage path="/sub-medicine/dermatology" />}
+      </Route>
+      <Route path="/sub-medicine/family">
+        {() => <TopicPage path="/sub-medicine/family" />}
+      </Route>
+      <Route path="/sub-medicine/emergency">
+        {() => <TopicPage path="/sub-medicine/emergency" />}
+      </Route>
+      <Route path="/sub-medicine/forensic">
+        {() => <TopicPage path="/sub-medicine/forensic" />}
+      </Route>
+      <Route path="/sub-medicine/radiology">
+        {() => <TopicPage path="/sub-medicine/radiology" />}
+      </Route>
+      <Route path="/psychiatric">
+        {() => <TopicPage path="/psychiatric" />}
+      </Route>
+      <Route path="/sub-surgery/ent">
+        {() => <TopicPage path="/sub-surgery/ent" />}
+      </Route>
+      <Route path="/sub-surgery/ophthalmology">
+        {() => <TopicPage path="/sub-surgery/ophthalmology" />}
+      </Route>
+      <Route path="/sub-surgery/orthopedic">
+        {() => <TopicPage path="/sub-surgery/orthopedic" />}
+      </Route>
+      <Route path="/sub-surgery/neurosurgery">
+        {() => <TopicPage path="/sub-surgery/neurosurgery" />}
+      </Route>
+      <Route path="/sub-surgery/urology">
+        {() => <TopicPage path="/sub-surgery/urology" />}
+      </Route>
+      <Route path="/pediatric">
+        {() => <TopicPage path="/pediatric" />}
+      </Route>
+      <Route path="/gynecology">
+        {() => <TopicPage path="/gynecology" />}
+      </Route>
     </Switch>
   );
 }

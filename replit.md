@@ -1,3 +1,22 @@
+# Final Year Study Planner
+
+## App Description
+A multi-level study scheduling web app for medical students. Allows topic management across all subjects with 1-month CSV revision schedule export for Notion import.
+
+## Navigation Structure
+- `/` — Main page: 5 subject cards (Sub Medicine, Psychiatric, Sub Surgery, Pediatric, Gynecology)
+- `/sub-medicine` — Hub: 5 sub-topics (Dermatology, Family, Emergency, Forensic, Radiology)
+- `/sub-medicine/:topic` — Topic management page per sub-medicine subject
+- `/sub-surgery` — Hub: 5 sub-topics (ENT, Ophthalmology, Orthopedic, Neurosurgery, Urology)
+- `/sub-surgery/:topic` — Topic management page per sub-surgery subject
+- `/psychiatric`, `/pediatric`, `/gynecology` — Direct topic management pages
+
+## Key Features
+- Per-subject topic management with add/edit/delete
+- Fields match Notion template: Topic Name, Files & Media, Video Link, University Lecturer, Amboss, First Study Date, Second Study Date, Notes, Status, Difficulty Level, Priority, From
+- CSV export with 1-month schedule (April 2026), First Study Date spread across 30 days, Second Study Date = +14 days (spaced repetition)
+- Data persisted in localStorage per subject key
+
 # Workspace
 
 ## Overview
