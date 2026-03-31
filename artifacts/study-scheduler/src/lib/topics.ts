@@ -345,6 +345,21 @@ export function downloadCSV(content: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+export async function downloadZip(files: SeparatedCSV[], zipName: string): Promise<void> {
+  const JSZip = (await import("jszip")).default;
+  const zip = new JSZip();
+  files.forEach(({ filename, csv }) => {
+    zip.file(filename, "\uFEFF" + csv);
+  });
+  const blob = await zip.generateAsync({ type: "blob", mimeType: "application/zip" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = zipName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export const STATUS_COLORS: Record<Status, string> = {
   "Not Started": "bg-gray-100 text-gray-600",
   "In Progress": "bg-yellow-100 text-yellow-700",

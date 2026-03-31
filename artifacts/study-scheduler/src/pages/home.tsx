@@ -5,6 +5,7 @@ import {
   generateAllSubjectsCSV,
   generateSeparatedCSVs,
   downloadCSV,
+  downloadZip,
   ALL_SUBJECT_GROUPS,
   type SubjectGroup,
 } from "@/lib/topics";
@@ -127,14 +128,9 @@ export default function Home() {
     if (files.length === 0) return;
 
     setExportSepState("downloading");
-    setDownloadProgress([]);
+    setDownloadProgress(files.map(f => f.parentLabel));
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      await new Promise<void>(resolve => setTimeout(resolve, i === 0 ? 0 : 600));
-      downloadCSV(file.csv, file.filename);
-      setDownloadProgress(prev => [...prev, file.parentLabel]);
-    }
+    await downloadZip(files, "revision-schedule-april-2026.zip");
 
     setExportSepState("done");
     setTimeout(() => {
@@ -202,7 +198,7 @@ export default function Home() {
                 <span className="text-sm font-semibold text-foreground">Separate Files</span>
               </div>
               <p className="text-xs text-muted-foreground mb-3">
-                One CSV per sub-subject (Dermatology, Forensic, ENT…) — dates from the shared schedule. Import each into its own nested Notion page.
+                Downloads a <strong>.zip</strong> containing one CSV per sub-subject (Dermatology, Forensic, ENT…). Extract and import each into its own nested Notion page.
               </p>
               <Button
                 size="sm"
@@ -212,29 +208,19 @@ export default function Home() {
                 className="w-full gap-2"
               >
                 {exportSepState === "downloading" ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Downloading…</>
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Building ZIP…</>
                 ) : exportSepState === "done" ? (
-                  <><CheckCircle2 className="w-4 h-4 text-green-600" /> All Files Downloaded!</>
+                  <><CheckCircle2 className="w-4 h-4 text-green-600" /> ZIP Downloaded!</>
                 ) : (
-                  <><Files className="w-4 h-4" /> Export Separate Files</>
+                  <><Files className="w-4 h-4" /> Export as ZIP (Separate Files)</>
                 )}
               </Button>
 
-              {exportSepState === "downloading" && downloadProgress.length > 0 && (
+              {(exportSepState === "downloading" || exportSepState === "done") && downloadProgress.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {downloadProgress.map(label => (
-                    <span key={label} className="text-xs bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {exportSepState === "done" && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {downloadProgress.map(label => (
-                    <span key={label} className="text-xs bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> {label}
+                    <span key={label} className="text-xs bg-primary/10 text-primary border border-primary/20 px-1.5 py-0.5 rounded-full">
+                      {label}.csv
                     </span>
                   ))}
                 </div>
