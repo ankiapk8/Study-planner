@@ -148,7 +148,7 @@ export function computeSchedule(groups: SubjectGroup[]): ScheduledItem[] {
     return a.topic.name.localeCompare(b.topic.name);
   });
 
-  const scheduled = assignDates(allEntries.map(e => e.topic), new Date(2026, 3, 1), 30);
+  const scheduled = assignDates(allEntries.map(e => e.topic), new Date(2026, 3, 2), 29);
   return scheduled.map(({ topic, firstDate, secondDate }, i) => ({
     topic,
     subjectLabel: allEntries[i].subjectLabel,
@@ -162,7 +162,7 @@ export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parent
   if (topics.length === 0) return "";
 
   const sorted = [...topics].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
-  const scheduled = assignDates(sorted, new Date(2026, 3, 1), 30);
+  const scheduled = assignDates(sorted, new Date(2026, 3, 2), 29);
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }) =>
     csvRow([
@@ -225,7 +225,7 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
     return a.topic.name.localeCompare(b.topic.name);
   });
 
-  const scheduled = assignDates(entries.map(e => e.topic), new Date(2026, 3, 1), 30);
+  const scheduled = assignDates(entries.map(e => e.topic), new Date(2026, 3, 2), 29);
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
     const entry = entries[i];
@@ -251,7 +251,7 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
 }
 
 export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
-  const start = new Date(2026, 3, 1);
+  const start = new Date(2026, 3, 2);
 
   const allEntries: {
     topic: Topic;
@@ -324,7 +324,7 @@ export interface SeparatedCSV {
 }
 
 export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
-  const start = new Date(2026, 3, 1);
+  const start = new Date(2026, 3, 2);
 
   const allEntries: {
     topic: Topic;
@@ -360,7 +360,7 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
     return a.topic.name.localeCompare(b.topic.name);
   });
 
-  const scheduled = assignDates(allEntries.map(e => e.topic), start, 30);
+  const scheduled = assignDates(allEntries.map(e => e.topic), start, 29);
 
   const byKey = new Map<string, { topic: Topic; subjectLabel: string; parentLabel: string; firstDate: Date; secondDate: Date }[]>();
 
