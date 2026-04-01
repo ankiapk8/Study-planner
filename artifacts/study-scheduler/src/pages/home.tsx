@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import CalendarView from "@/components/calendar-view";
 import {
   loadTopics,
   generateAllSubjectsCSV,
@@ -240,6 +241,10 @@ export default function Home() {
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="mb-6">
+          <CalendarView />
         </div>
 
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Subjects</h2>
