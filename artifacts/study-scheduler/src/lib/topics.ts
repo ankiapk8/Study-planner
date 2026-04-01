@@ -440,4 +440,5 @@ export const ALL_SUBJECT_GROUPS: SubjectGroup[] = [
   { parentLabel: "Sub Surgery", subjectLabel: "Urology", storageKey: "urology" },
   { parentLabel: "Pediatric", subjectLabel: "Pediatric", storageKey: "pediatric" },
   { parentLabel: "Gynecology", subjectLabel: "Gynecology", storageKey: "gynecology" },
+  { parentLabel: "Gynecology", subjectLabel: "Obstetric", storageKey: "obstetric" },
 ];

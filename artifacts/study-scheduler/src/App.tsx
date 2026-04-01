@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import SubMedicine from "@/pages/sub-medicine";
 import SubSurgery from "@/pages/sub-surgery";
+import Gynecology from "@/pages/gynecology";
 import TopicPage from "@/pages/topic-page";
 
 const queryClient = new QueryClient();
@@ -51,8 +52,12 @@ function Router() {
       <Route path="/pediatric">
         {() => <TopicPage path="/pediatric" />}
       </Route>
-      <Route path="/gynecology">
-        {() => <TopicPage path="/gynecology" />}
+      <Route path="/gynecology" component={Gynecology} />
+      <Route path="/gynecology/gynecology">
+        {() => <TopicPage path="/gynecology/gynecology" />}
+      </Route>
+      <Route path="/gynecology/obstetric">
+        {() => <TopicPage path="/gynecology/obstetric" />}
       </Route>
     </Switch>
   );

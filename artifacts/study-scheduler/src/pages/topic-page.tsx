@@ -62,9 +62,13 @@ const CONFIGS: Record<string, TopicPageConfig> = {
     storageKey: "pediatric", label: "Pediatric", parentLabel: "Pediatric",
     icon: "👶", parentPath: "/", parentNavLabel: "Home", accentClass: "text-green-700",
   },
-  "/gynecology": {
+  "/gynecology/gynecology": {
     storageKey: "gynecology", label: "Gynecology", parentLabel: "Gynecology",
-    icon: "🌸", parentPath: "/", parentNavLabel: "Home", accentClass: "text-pink-700",
+    icon: "🌸", parentPath: "/gynecology", parentNavLabel: "Gynecology", accentClass: "text-pink-700",
+  },
+  "/gynecology/obstetric": {
+    storageKey: "obstetric", label: "Obstetric", parentLabel: "Gynecology",
+    icon: "🤰", parentPath: "/gynecology", parentNavLabel: "Gynecology", accentClass: "text-rose-700",
   },
 };
 

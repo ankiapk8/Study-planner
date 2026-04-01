@@ -93,13 +93,16 @@ const SUBJECTS: SubjectConfig[] = [
   {
     label: "Gynecology",
     icon: "🌸",
-    description: "Gynecology and obstetrics topics",
+    description: "Gynecology · Obstetric",
     path: "/gynecology",
     bg: "bg-pink-50",
     border: "border-pink-200",
     text: "text-pink-700",
-    keys: ["gynecology"],
-    groups: [{ storageKey: "gynecology", subjectLabel: "Gynecology", parentLabel: "Gynecology" }],
+    keys: ["gynecology", "obstetric"],
+    groups: [
+      { storageKey: "gynecology", subjectLabel: "Gynecology", parentLabel: "Gynecology" },
+      { storageKey: "obstetric", subjectLabel: "Obstetric", parentLabel: "Gynecology" },
+    ],
   },
 ];
 
