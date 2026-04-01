@@ -56,6 +56,13 @@ export function isoDate(date: Date): string {
 
 const PRIORITY_ORDER: Record<Priority, number> = { High: 0, Medium: 1, Low: 2 };
 
+const SUBJECT_SCHEDULE_ORDER: Record<string, number> = {
+  family: 0,
+};
+function subjectScheduleOrder(storageKey: string): number {
+  return SUBJECT_SCHEDULE_ORDER[storageKey] ?? 1;
+}
+
 export const NOTION_HEADERS = [
   "Name",
   "Subject",
@@ -112,6 +119,7 @@ export function computeSchedule(groups: SubjectGroup[]): ScheduledItem[] {
     topic: Topic;
     subjectLabel: string;
     parentLabel: string;
+    storageKey: string;
     priorityOrder: number;
     groupIndex: number;
   }[] = [];
@@ -122,6 +130,7 @@ export function computeSchedule(groups: SubjectGroup[]): ScheduledItem[] {
         topic,
         subjectLabel: group.subjectLabel,
         parentLabel: group.parentLabel,
+        storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
         groupIndex: gi,
       });
@@ -131,6 +140,9 @@ export function computeSchedule(groups: SubjectGroup[]): ScheduledItem[] {
   if (allEntries.length === 0) return [];
 
   allEntries.sort((a, b) => {
+    const sa = subjectScheduleOrder(a.storageKey);
+    const sb = subjectScheduleOrder(b.storageKey);
+    if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
@@ -184,6 +196,7 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
   const entries: {
     topic: Topic;
     subjectLabel: string;
+    storageKey: string;
     priorityOrder: number;
     groupIndex: number;
   }[] = [];
@@ -194,6 +207,7 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
       entries.push({
         topic,
         subjectLabel: group.subjectLabel,
+        storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
         groupIndex: gi,
       });
@@ -203,6 +217,9 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
   if (entries.length === 0) return "";
 
   entries.sort((a, b) => {
+    const sa = subjectScheduleOrder(a.storageKey);
+    const sb = subjectScheduleOrder(b.storageKey);
+    if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
@@ -240,6 +257,7 @@ export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
     topic: Topic;
     subjectLabel: string;
     parentLabel: string;
+    storageKey: string;
     priorityOrder: number;
     groupIndex: number;
   }[] = [];
@@ -251,6 +269,7 @@ export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
         topic,
         subjectLabel: group.subjectLabel,
         parentLabel: group.parentLabel,
+        storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
         groupIndex: gi,
       });
@@ -260,6 +279,9 @@ export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
   if (allEntries.length === 0) return "";
 
   allEntries.sort((a, b) => {
+    const sa = subjectScheduleOrder(a.storageKey);
+    const sb = subjectScheduleOrder(b.storageKey);
+    if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
@@ -330,6 +352,9 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
   if (allEntries.length === 0) return [];
 
   allEntries.sort((a, b) => {
+    const sa = subjectScheduleOrder(a.storageKey);
+    const sb = subjectScheduleOrder(b.storageKey);
+    if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
