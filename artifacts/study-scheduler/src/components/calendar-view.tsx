@@ -39,6 +39,7 @@ export default function CalendarView() {
   const [mounted, setMounted] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string>("");
   const calendarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 50); return () => clearTimeout(t); }, []);
@@ -83,6 +84,13 @@ export default function CalendarView() {
 
   const dateInputValue = isoDate(startDate);
 
+  const closePreview = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
+    }
+  };
+
   const handleSaveImage = async () => {
     if (!calendarRef.current) return;
     setDownloading(true);
@@ -91,35 +99,17 @@ export default function CalendarView() {
       const canvas = await html2canvas(calendarRef.current, {
         backgroundColor: "#ffffff", scale: 2, useCORS: true, logging: false,
       });
-      const dataUrl = canvas.toDataURL("image/png");
-      setPreviewUrl(dataUrl);
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const name = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
+        const url = URL.createObjectURL(blob);
+        setFileName(name);
+        setPreviewUrl(url);
+        setDownloading(false);
+      }, "image/png");
     } catch (err) {
       console.error("Failed to generate image:", err);
-    } finally {
       setDownloading(false);
-    }
-  };
-
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
-  const handleDownloadFromPreview = () => {
-    if (!previewUrl) return;
-    if (isIOS) {
-      // Safari/iPadOS doesn't support <a download> for data URLs — open in new tab
-      const w = window.open();
-      if (w) {
-        w.document.write(`<img src="${previewUrl}" style="max-width:100%;height:auto;" />`);
-        w.document.close();
-      }
-    } else {
-      const fileName = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
-      const a = document.createElement("a");
-      a.href = previewUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
     }
   };
 
@@ -130,7 +120,7 @@ export default function CalendarView() {
       {previewUrl && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 animate-in fade-in duration-200 p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setPreviewUrl(null); }}
+          onClick={(e) => { if (e.target === e.currentTarget) closePreview(); }}
         >
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-in zoom-in-95 duration-200 overflow-hidden">
             {/* Modal header */}
@@ -140,38 +130,43 @@ export default function CalendarView() {
                 <span className="font-semibold text-sm text-foreground">Schedule Image</span>
               </div>
               <button
-                onClick={() => setPreviewUrl(null)}
+                onClick={closePreview}
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Image */}
+            {/* Image — long-press here on iPad to Save to Photos */}
             <div className="p-4 bg-muted/30 flex justify-center overflow-auto max-h-[55vh]">
               <img
                 src={previewUrl}
                 alt="Study Schedule"
-                className="max-w-full h-auto rounded-lg shadow-md border border-border"
-                style={{ touchAction: "pinch-zoom" }}
+                className="max-w-full h-auto rounded-lg shadow-md border border-border select-none"
+                style={{ touchAction: "pinch-zoom", WebkitUserSelect: "none" }}
               />
             </div>
 
             {/* Footer actions */}
             <div className="px-5 py-4 border-t border-border flex flex-col gap-2.5">
-              <Button onClick={handleDownloadFromPreview} className="w-full gap-2">
+              {/* Real <a> tag — Safari honours download for blob: URLs; never blocked */}
+              <a
+                href={previewUrl}
+                download={fileName}
+                className="inline-flex items-center justify-center gap-2 w-full rounded-md bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 text-sm font-medium transition-colors"
+              >
                 <Download className="w-4 h-4" />
-                {isIOS ? "Open Image to Save" : "Save Image"}
-              </Button>
+                Save Image
+              </a>
               <p className="text-center text-xs text-muted-foreground">
-                {isIOS
-                  ? <>📱 Tap <em>Open Image to Save</em>, then long-press the image and choose <em>Save to Photos</em></>
-                  : <>💻 Click <em>Save Image</em> to download — or long-press the image above on mobile</>
-                }
+                📱 On iPad / iPhone, long-press the image above and choose <em>Save to Photos</em>
               </p>
-              <Button variant="ghost" size="sm" onClick={() => setPreviewUrl(null)} className="w-full text-xs">
+              <button
+                onClick={closePreview}
+                className="w-full text-xs text-muted-foreground hover:text-foreground py-1 transition-colors"
+              >
                 Close
-              </Button>
+              </button>
             </div>
           </div>
         </div>
