@@ -3,7 +3,7 @@ import {
   computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority,
   getScheduleStartDate, setScheduleStartDate, getScheduleWindowDays, isoDate,
 } from "@/lib/topics";
-import { CalendarDays, ImageDown, Loader2, X, CalendarClock } from "lucide-react";
+import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -38,6 +38,7 @@ export default function CalendarView() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 50); return () => clearTimeout(t); }, []);
@@ -82,7 +83,7 @@ export default function CalendarView() {
 
   const dateInputValue = isoDate(startDate);
 
-  const handleDownloadImage = async () => {
+  const handleSaveImage = async () => {
     if (!calendarRef.current) return;
     setDownloading(true);
     try {
@@ -90,28 +91,60 @@ export default function CalendarView() {
       const canvas = await html2canvas(calendarRef.current, {
         backgroundColor: "#ffffff", scale: 2, useCORS: true, logging: false,
       });
-      const fileName = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }, "image/png");
+      const dataUrl = canvas.toDataURL("image/png");
+      setPreviewUrl(dataUrl);
     } catch (err) {
-      console.error("Failed to save image:", err);
+      console.error("Failed to generate image:", err);
     } finally {
       setDownloading(false);
     }
   };
 
+  const handleDownloadFromPreview = () => {
+    if (!previewUrl) return;
+    const fileName = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
+    const a = document.createElement("a");
+    a.href = previewUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
   return (
     <div className="rounded-xl border border-border bg-white shadow-sm overflow-hidden">
-      {/* Header */}
+
+      {/* Full-screen image preview modal */}
+      {previewUrl && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/90 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between px-4 py-3 bg-black/60 shrink-0">
+            <div>
+              <p className="text-white font-semibold text-sm">Schedule Image Ready</p>
+              <p className="text-white/60 text-xs mt-0.5">
+                📱 Mobile: press &amp; hold image → Save to Photos &nbsp;·&nbsp; 💻 Desktop: click Download
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" onClick={handleDownloadFromPreview} className="gap-1.5 text-xs">
+                <Download className="w-3.5 h-3.5" /> Download
+              </Button>
+              <button onClick={() => setPreviewUrl(null)} className="text-white/70 hover:text-white p-1 ml-1">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-auto p-4 flex justify-center">
+            <img
+              src={previewUrl}
+              alt="Study Schedule"
+              className="max-w-full h-auto rounded-lg shadow-2xl"
+              style={{ touchAction: "pinch-zoom" }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Calendar header */}
       <div className="px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <CalendarDays className="w-5 h-5 text-primary shrink-0" />
@@ -151,18 +184,18 @@ export default function CalendarView() {
 
           <Button
             size="sm" variant="outline"
-            onClick={handleDownloadImage}
+            onClick={handleSaveImage}
             disabled={downloading || totalTopics === 0}
             className="gap-1.5 text-xs h-8"
           >
             {downloading
-              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Saving…</>
+              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Generating…</>
               : <><ImageDown className="w-3.5 h-3.5" />Save as Image</>}
           </Button>
         </div>
       </div>
 
-      {/* Capturable calendar */}
+      {/* Capturable calendar area */}
       <div ref={calendarRef} className="p-3 bg-white">
         <div className="text-center text-sm font-semibold text-foreground mb-2 select-none">
           {MONTH_NAMES[month]} {year} — Study Schedule
@@ -193,26 +226,22 @@ export default function CalendarView() {
                 key={day}
                 onClick={() => hasTopics ? setSelectedDay(isSelected ? null : day) : undefined}
                 style={{ animationDelay: delay, opacity: mounted ? undefined : 0 }}
-                className={`
-                  min-h-[52px] rounded-lg flex flex-col p-1.5 text-left relative border
-                  transition-all duration-150
-                  ${mounted ? "animate-in fade-in zoom-in-95" : ""}
-                  ${isBeforeStart ? "opacity-40" : ""}
-                  ${isSelected && priority
+                className={[
+                  "min-h-[52px] rounded-lg flex flex-col p-1.5 text-left relative border",
+                  "transition-all duration-150",
+                  mounted ? "animate-in fade-in zoom-in-95" : "",
+                  isBeforeStart ? "opacity-40" : "",
+                  isSelected && priority
                     ? `${PRIORITY_CELL_BG[priority]} ring-2 ring-offset-1 ${PRIORITY_TEXT[priority]} ring-current`
                     : hasTopics
                       ? `${PRIORITY_CELL_BG[priority!]} border-transparent hover:ring-1 hover:ring-current ${PRIORITY_TEXT[priority!]} cursor-pointer`
-                      : "bg-transparent border-transparent cursor-default"
-                  }
-                `}
+                      : "bg-transparent border-transparent cursor-default",
+                ].join(" ")}
               >
                 <span className={`text-[11px] font-bold leading-none mb-1 ${
-                  hasTopics ? PRIORITY_TEXT[priority!] : isBeforeStart ? "text-muted-foreground/40" : "text-muted-foreground/50"
+                  hasTopics ? PRIORITY_TEXT[priority!] : "text-muted-foreground/50"
                 }`}>
                   {day}
-                  {isBeforeStart && day === startDay - 1 && (
-                    <span className="text-[8px] font-normal ml-0.5 opacity-50">—</span>
-                  )}
                 </span>
 
                 {visible.map(item => (
