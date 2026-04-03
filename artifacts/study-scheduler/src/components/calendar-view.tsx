@@ -100,15 +100,27 @@ export default function CalendarView() {
     }
   };
 
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
   const handleDownloadFromPreview = () => {
     if (!previewUrl) return;
-    const fileName = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
-    const a = document.createElement("a");
-    a.href = previewUrl;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    if (isIOS) {
+      // Safari/iPadOS doesn't support <a download> for data URLs — open in new tab
+      const w = window.open();
+      if (w) {
+        w.document.write(`<img src="${previewUrl}" style="max-width:100%;height:auto;" />`);
+        w.document.close();
+      }
+    } else {
+      const fileName = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
+      const a = document.createElement("a");
+      a.href = previewUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
   };
 
   return (
@@ -148,10 +160,14 @@ export default function CalendarView() {
             {/* Footer actions */}
             <div className="px-5 py-4 border-t border-border flex flex-col gap-2.5">
               <Button onClick={handleDownloadFromPreview} className="w-full gap-2">
-                <Download className="w-4 h-4" /> Save Image
+                <Download className="w-4 h-4" />
+                {isIOS ? "Open Image to Save" : "Save Image"}
               </Button>
               <p className="text-center text-xs text-muted-foreground">
-                📱 On mobile, press &amp; hold the image above and choose <em>Save to Photos</em>
+                {isIOS
+                  ? <>📱 Tap <em>Open Image to Save</em>, then long-press the image and choose <em>Save to Photos</em></>
+                  : <>💻 Click <em>Save Image</em> to download — or long-press the image above on mobile</>
+                }
               </p>
               <Button variant="ghost" size="sm" onClick={() => setPreviewUrl(null)} className="w-full text-xs">
                 Close
