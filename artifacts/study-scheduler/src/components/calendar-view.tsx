@@ -114,32 +114,49 @@ export default function CalendarView() {
   return (
     <div className="rounded-xl border border-border bg-white shadow-sm overflow-hidden">
 
-      {/* Full-screen image preview modal */}
+      {/* Image preview popup */}
       {previewUrl && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/90 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between px-4 py-3 bg-black/60 shrink-0">
-            <div>
-              <p className="text-white font-semibold text-sm">Schedule Image Ready</p>
-              <p className="text-white/60 text-xs mt-0.5">
-                📱 Mobile: press &amp; hold image → Save to Photos &nbsp;·&nbsp; 💻 Desktop: click Download
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={handleDownloadFromPreview} className="gap-1.5 text-xs">
-                <Download className="w-3.5 h-3.5" /> Download
-              </Button>
-              <button onClick={() => setPreviewUrl(null)} className="text-white/70 hover:text-white p-1 ml-1">
-                <X className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 animate-in fade-in duration-200 p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setPreviewUrl(null); }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-in zoom-in-95 duration-200 overflow-hidden">
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+              <div className="flex items-center gap-2">
+                <ImageDown className="w-4 h-4 text-primary" />
+                <span className="font-semibold text-sm text-foreground">Schedule Image</span>
+              </div>
+              <button
+                onClick={() => setPreviewUrl(null)}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-          </div>
-          <div className="flex-1 overflow-auto p-4 flex justify-center">
-            <img
-              src={previewUrl}
-              alt="Study Schedule"
-              className="max-w-full h-auto rounded-lg shadow-2xl"
-              style={{ touchAction: "pinch-zoom" }}
-            />
+
+            {/* Image */}
+            <div className="p-4 bg-muted/30 flex justify-center overflow-auto max-h-[55vh]">
+              <img
+                src={previewUrl}
+                alt="Study Schedule"
+                className="max-w-full h-auto rounded-lg shadow-md border border-border"
+                style={{ touchAction: "pinch-zoom" }}
+              />
+            </div>
+
+            {/* Footer actions */}
+            <div className="px-5 py-4 border-t border-border flex flex-col gap-2.5">
+              <Button onClick={handleDownloadFromPreview} className="w-full gap-2">
+                <Download className="w-4 h-4" /> Save Image
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                📱 On mobile, press &amp; hold the image above and choose <em>Save to Photos</em>
+              </p>
+              <Button variant="ghost" size="sm" onClick={() => setPreviewUrl(null)} className="w-full text-xs">
+                Close
+              </Button>
+            </div>
           </div>
         </div>
       )}
