@@ -1,38 +1,28 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority } from "@/lib/topics";
-import { CalendarDays, ImageDown, Loader2, X } from "lucide-react";
+import {
+  computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority,
+  getScheduleStartDate, setScheduleStartDate, getScheduleWindowDays, isoDate,
+} from "@/lib/topics";
+import { CalendarDays, ImageDown, Loader2, X, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-const PRIORITY_BG: Record<Priority, string> = {
-  High: "bg-red-500",
-  Medium: "bg-amber-400",
-  Low: "bg-blue-400",
-};
-
+const PRIORITY_BG: Record<Priority, string> = { High: "bg-red-500", Medium: "bg-amber-400", Low: "bg-blue-400" };
 const PRIORITY_CHIP: Record<Priority, string> = {
   High: "bg-red-100 text-red-800 border-red-200",
   Medium: "bg-amber-100 text-amber-800 border-amber-200",
   Low: "bg-blue-100 text-blue-800 border-blue-200",
 };
-
 const PRIORITY_CELL_BG: Record<Priority, string> = {
   High: "bg-red-50 border-red-200",
   Medium: "bg-amber-50 border-amber-200",
   Low: "bg-blue-50 border-blue-200",
 };
-
-const PRIORITY_TEXT: Record<Priority, string> = {
-  High: "text-red-700",
-  Medium: "text-amber-700",
-  Low: "text-blue-700",
-};
-
+const PRIORITY_TEXT: Record<Priority, string> = { High: "text-red-700", Medium: "text-amber-700", Low: "text-blue-700" };
 const PRIORITY_BADGE: Record<Priority, string> = {
-  High: "bg-red-100 text-red-700",
-  Medium: "bg-amber-100 text-amber-700",
-  Low: "bg-blue-100 text-blue-700",
+  High: "bg-red-100 text-red-700", Medium: "bg-amber-100 text-amber-700", Low: "bg-blue-100 text-blue-700",
 };
 
 function dominantPriority(items: ScheduledItem[]): Priority {
@@ -41,20 +31,18 @@ function dominantPriority(items: ScheduledItem[]): Priority {
   return "Low";
 }
 
-const MAX_VISIBLE_TOPICS = 3;
+const MAX_VISIBLE = 3;
 
 export default function CalendarView() {
+  const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 50);
-    return () => clearTimeout(t);
-  }, []);
+  useEffect(() => { const t = setTimeout(() => setMounted(true), 50); return () => clearTimeout(t); }, []);
 
-  const schedule = useMemo(() => computeSchedule(ALL_SUBJECT_GROUPS), []);
+  const schedule = useMemo(() => computeSchedule(ALL_SUBJECT_GROUPS, startDate), [startDate]);
 
   const byDay = useMemo(() => {
     const map = new Map<number, ScheduledItem[]>();
@@ -66,18 +54,33 @@ export default function CalendarView() {
     return map;
   }, [schedule]);
 
-  const totalTopics = schedule.length;
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.value) return;
+    const [y, m, d] = e.target.value.split("-").map(Number);
+    const newDate = new Date(y, m - 1, d);
+    setScheduleStartDate(newDate);
+    setStartDateState(newDate);
+    setSelectedDay(null);
+  };
 
-  const startDow = new Date(2026, 3, 1).getDay();
-  const daysInApril = 30;
+  const month = startDate.getMonth();
+  const year = startDate.getFullYear();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startDow = new Date(year, month, 1).getDay();
+  const windowDays = getScheduleWindowDays(startDate);
+  const startDay = startDate.getDate();
+  const endDay = Math.min(startDay + windowDays - 1, daysInMonth);
 
   const cells: (number | null)[] = [
     ...Array(startDow).fill(null),
-    ...Array.from({ length: daysInApril }, (_, i) => i + 1),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
   while (cells.length % 7 !== 0) cells.push(null);
 
+  const totalTopics = schedule.length;
   const selectedItems = selectedDay ? (byDay.get(selectedDay) ?? []) : [];
+
+  const dateInputValue = isoDate(startDate);
 
   const handleDownloadImage = async () => {
     if (!calendarRef.current) return;
@@ -85,13 +88,10 @@ export default function CalendarView() {
     try {
       const html2canvas = (await import("html2canvas")).default;
       const canvas = await html2canvas(calendarRef.current, {
-        backgroundColor: "#ffffff",
-        scale: 2,
-        useCORS: true,
-        logging: false,
+        backgroundColor: "#ffffff", scale: 2, useCORS: true, logging: false,
       });
       const link = document.createElement("a");
-      link.download = "study-schedule-april-2026.png";
+      link.download = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
     } finally {
@@ -102,19 +102,34 @@ export default function CalendarView() {
   return (
     <div className="rounded-xl border border-border bg-white shadow-sm overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-3 border-b border-border flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
           <CalendarDays className="w-5 h-5 text-primary shrink-0" />
-          <div className="min-w-0">
-            <h2 className="font-semibold text-foreground text-sm">April 2026 — Study Schedule</h2>
+          <div>
+            <h2 className="font-semibold text-foreground text-sm">
+              {MONTH_NAMES[month]} {year} — Study Schedule
+            </h2>
             <p className="text-xs text-muted-foreground">
               {totalTopics > 0
-                ? `${totalTopics} topics · starts April 2`
-                : "Add topics to subjects to see them here"}
+                ? `${totalTopics} topics · ${MONTH_NAMES[month]} ${startDay}–${endDay}`
+                : "Add topics to see your schedule"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Start date picker */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5">
+            <CalendarClock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <label className="text-xs text-muted-foreground font-medium whitespace-nowrap">Starts:</label>
+            <input
+              type="date"
+              value={dateInputValue}
+              onChange={handleDateChange}
+              className="text-xs font-medium text-foreground bg-transparent border-none outline-none cursor-pointer"
+            />
+          </div>
+
           <div className="hidden sm:flex items-center gap-2 text-xs">
             {(["High", "Medium", "Low"] as Priority[]).map(p => (
               <span key={p} className="flex items-center gap-1">
@@ -123,53 +138,45 @@ export default function CalendarView() {
               </span>
             ))}
           </div>
+
           <Button
-            size="sm"
-            variant="outline"
+            size="sm" variant="outline"
             onClick={handleDownloadImage}
             disabled={downloading || totalTopics === 0}
             className="gap-1.5 text-xs h-8"
           >
             {downloading
-              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…</>
-              : <><ImageDown className="w-3.5 h-3.5" /> Save as Image</>
-            }
+              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Saving…</>
+              : <><ImageDown className="w-3.5 h-3.5" />Save as Image</>}
           </Button>
         </div>
       </div>
 
-      {/* Capturable area */}
+      {/* Capturable calendar */}
       <div ref={calendarRef} className="p-3 bg-white">
-        {/* Month label for image */}
         <div className="text-center text-sm font-semibold text-foreground mb-2 select-none">
-          April 2026 — Study Schedule
+          {MONTH_NAMES[month]} {year} — Study Schedule
         </div>
 
-        {/* Day headers */}
         <div className="grid grid-cols-7 mb-1">
           {DAY_LABELS.map(d => (
-            <div key={d} className="text-center text-[11px] font-semibold text-muted-foreground py-1">
-              {d}
-            </div>
+            <div key={d} className="text-center text-[11px] font-semibold text-muted-foreground py-1">{d}</div>
           ))}
         </div>
 
-        {/* Calendar grid */}
         <div className="grid grid-cols-7 gap-1">
           {cells.map((day, idx) => {
-            if (day === null) {
-              return <div key={`empty-${idx}`} className="min-h-[56px]" />;
-            }
+            if (day === null) return <div key={`e-${idx}`} className="min-h-[52px]" />;
 
             const items = byDay.get(day) ?? [];
             const hasTopics = items.length > 0;
             const priority = hasTopics ? dominantPriority(items) : null;
             const isSelected = selectedDay === day;
-            const visible = items.slice(0, MAX_VISIBLE_TOPICS);
-            const overflow = items.length - MAX_VISIBLE_TOPICS;
+            const visible = items.slice(0, MAX_VISIBLE);
+            const overflow = items.length - MAX_VISIBLE;
+            const isBeforeStart = day < startDay;
             const cellIndex = idx - startDow;
-            const delay = mounted ? `${cellIndex * 15}ms` : "0ms";
-            const isApril1 = day === 1;
+            const delay = mounted ? `${cellIndex * 12}ms` : "0ms";
 
             return (
               <button
@@ -177,27 +184,27 @@ export default function CalendarView() {
                 onClick={() => hasTopics ? setSelectedDay(isSelected ? null : day) : undefined}
                 style={{ animationDelay: delay, opacity: mounted ? undefined : 0 }}
                 className={`
-                  min-h-[56px] rounded-lg flex flex-col p-1.5 text-left relative border
-                  transition-all duration-200
+                  min-h-[52px] rounded-lg flex flex-col p-1.5 text-left relative border
+                  transition-all duration-150
                   ${mounted ? "animate-in fade-in zoom-in-95" : ""}
-                  ${isApril1 ? "opacity-50" : ""}
+                  ${isBeforeStart ? "opacity-40" : ""}
                   ${isSelected && priority
                     ? `${PRIORITY_CELL_BG[priority]} ring-2 ring-offset-1 ${PRIORITY_TEXT[priority]} ring-current`
                     : hasTopics
-                      ? `${PRIORITY_CELL_BG[priority!]} border-transparent hover:ring-1 hover:ring-current hover:ring-offset-0 cursor-pointer ${PRIORITY_TEXT[priority!]}`
+                      ? `${PRIORITY_CELL_BG[priority!]} border-transparent hover:ring-1 hover:ring-current ${PRIORITY_TEXT[priority!]} cursor-pointer`
                       : "bg-transparent border-transparent cursor-default"
                   }
                 `}
               >
-                {/* Day number */}
                 <span className={`text-[11px] font-bold leading-none mb-1 ${
-                  hasTopics ? PRIORITY_TEXT[priority!] : "text-muted-foreground/50"
-                } ${isApril1 ? "text-muted-foreground" : ""}`}>
+                  hasTopics ? PRIORITY_TEXT[priority!] : isBeforeStart ? "text-muted-foreground/40" : "text-muted-foreground/50"
+                }`}>
                   {day}
-                  {isApril1 && <span className="text-[9px] font-normal ml-1 opacity-60">no study</span>}
+                  {isBeforeStart && day === startDay - 1 && (
+                    <span className="text-[8px] font-normal ml-0.5 opacity-50">—</span>
+                  )}
                 </span>
 
-                {/* Topic chips */}
                 {visible.map(item => (
                   <span
                     key={item.topic.id}
@@ -219,27 +226,24 @@ export default function CalendarView() {
         </div>
       </div>
 
-      {/* Selected day detail panel */}
+      {/* Selected day detail */}
       {selectedDay !== null && selectedItems.length > 0 && (
         <div className={`mx-3 mb-3 rounded-lg border p-3 animate-in fade-in slide-in-from-top-2 duration-200 ${PRIORITY_CELL_BG[dominantPriority(selectedItems)]}`}>
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-semibold text-foreground">
-              April {selectedDay}, 2026 · {selectedItems.length} topic{selectedItems.length !== 1 ? "s" : ""}
+              {MONTH_NAMES[month]} {selectedDay}, {year} · {selectedItems.length} topic{selectedItems.length !== 1 ? "s" : ""}
             </span>
-            <button onClick={() => setSelectedDay(null)} className="text-muted-foreground hover:text-foreground transition-colors">
+            <button onClick={() => setSelectedDay(null)} className="text-muted-foreground hover:text-foreground">
               <X className="w-4 h-4" />
             </button>
           </div>
           <div className="space-y-1.5">
             {selectedItems.map((item, i) => (
-              <div
-                key={item.topic.id}
-                style={{ animationDelay: `${i * 40}ms` }}
-                className="flex items-start gap-2 animate-in fade-in slide-in-from-left-2 duration-150"
-              >
+              <div key={item.topic.id} style={{ animationDelay: `${i * 40}ms` }}
+                className="flex items-start gap-2 animate-in fade-in slide-in-from-left-2 duration-150">
                 <span className={`mt-1 shrink-0 w-1.5 h-1.5 rounded-full ${PRIORITY_BG[item.topic.priority]}`} />
                 <div className="min-w-0 flex-1">
-                  <span className="text-xs font-medium text-foreground leading-snug block">{item.topic.name}</span>
+                  <span className="text-xs font-medium text-foreground block">{item.topic.name}</span>
                   <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                     <span className="text-[10px] text-muted-foreground">{item.subjectLabel}</span>
                     <span className="text-[10px] text-muted-foreground">·</span>

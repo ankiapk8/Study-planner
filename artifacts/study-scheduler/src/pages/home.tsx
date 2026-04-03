@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import CalendarView from "@/components/calendar-view";
 import {
@@ -8,16 +8,13 @@ import {
   downloadCSV,
   downloadZip,
   ALL_SUBJECT_GROUPS,
+  getScheduleStartDate,
   type SubjectGroup,
+  type Topic,
 } from "@/lib/topics";
 import {
-  BookOpen,
-  ChevronRight,
-  Download,
-  FileSpreadsheet,
-  CheckCircle2,
-  Files,
-  Loader2,
+  BookOpen, ChevronRight, Download, FileSpreadsheet, CheckCircle2, Files,
+  Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -29,6 +26,7 @@ interface SubjectConfig {
   bg: string;
   border: string;
   text: string;
+  barColor: string;
   keys: string[];
   groups: SubjectGroup[];
 }
@@ -39,9 +37,7 @@ const SUBJECTS: SubjectConfig[] = [
     icon: "🩺",
     description: "Dermatology · Family · Emergency · Forensic · Radiology",
     path: "/sub-medicine",
-    bg: "bg-blue-50",
-    border: "border-blue-200",
-    text: "text-blue-700",
+    bg: "bg-blue-50", border: "border-blue-200", text: "text-blue-700", barColor: "bg-blue-500",
     keys: ["dermatology", "family", "emergency", "forensic", "radiology"],
     groups: [
       { storageKey: "dermatology", subjectLabel: "Dermatology", parentLabel: "Sub Medicine" },
@@ -56,9 +52,7 @@ const SUBJECTS: SubjectConfig[] = [
     icon: "🧠",
     description: "Mental health and psychiatry topics",
     path: "/psychiatric",
-    bg: "bg-purple-50",
-    border: "border-purple-200",
-    text: "text-purple-700",
+    bg: "bg-purple-50", border: "border-purple-200", text: "text-purple-700", barColor: "bg-purple-500",
     keys: ["psychiatric"],
     groups: [{ storageKey: "psychiatric", subjectLabel: "Psychiatric", parentLabel: "Psychiatric" }],
   },
@@ -67,9 +61,7 @@ const SUBJECTS: SubjectConfig[] = [
     icon: "🔬",
     description: "ENT · Ophthalmology · Orthopedic · Neurosurgery · Urology",
     path: "/sub-surgery",
-    bg: "bg-orange-50",
-    border: "border-orange-200",
-    text: "text-orange-700",
+    bg: "bg-orange-50", border: "border-orange-200", text: "text-orange-700", barColor: "bg-orange-500",
     keys: ["ent", "ophthalmology", "orthopedic", "neurosurgery", "urology"],
     groups: [
       { storageKey: "ent", subjectLabel: "ENT", parentLabel: "Sub Surgery" },
@@ -84,9 +76,7 @@ const SUBJECTS: SubjectConfig[] = [
     icon: "👶",
     description: "Pediatrics and child health topics",
     path: "/pediatric",
-    bg: "bg-green-50",
-    border: "border-green-200",
-    text: "text-green-700",
+    bg: "bg-green-50", border: "border-green-200", text: "text-green-700", barColor: "bg-green-500",
     keys: ["pediatric"],
     groups: [{ storageKey: "pediatric", subjectLabel: "Pediatric", parentLabel: "Pediatric" }],
   },
@@ -95,9 +85,7 @@ const SUBJECTS: SubjectConfig[] = [
     icon: "🌸",
     description: "Gynecology · Obstetric",
     path: "/gynecology",
-    bg: "bg-pink-50",
-    border: "border-pink-200",
-    text: "text-pink-700",
+    bg: "bg-pink-50", border: "border-pink-200", text: "text-pink-700", barColor: "bg-pink-500",
     keys: ["gynecology", "obstetric"],
     groups: [
       { storageKey: "gynecology", subjectLabel: "Gynecology", parentLabel: "Gynecology" },
@@ -108,21 +96,44 @@ const SUBJECTS: SubjectConfig[] = [
 
 type ExportMode = "idle" | "downloading" | "done";
 
+function pct(a: number, b: number) {
+  return b === 0 ? 0 : Math.round((a / b) * 100);
+}
+
 export default function Home() {
   const [, setLocation] = useLocation();
   const [exportAllState, setExportAllState] = useState<ExportMode>("idle");
   const [exportSepState, setExportSepState] = useState<ExportMode>("idle");
   const [downloadProgress, setDownloadProgress] = useState<string[]>([]);
 
-  const getCount = (keys: string[]) =>
-    keys.reduce((sum, k) => sum + loadTopics(k).length, 0);
+  const allTopics: Topic[] = useMemo(() =>
+    SUBJECTS.flatMap(s => s.keys.flatMap(k => loadTopics(k))), []);
 
-  const totalTopics = SUBJECTS.reduce((sum, s) => sum + getCount(s.keys), 0);
+  const totalTopics = allTopics.length;
+
+  const highCount = useMemo(() => allTopics.filter(t => t.priority === "High").length, [allTopics]);
+  const medCount = useMemo(() => allTopics.filter(t => t.priority === "Medium").length, [allTopics]);
+  const lowCount = useMemo(() => allTopics.filter(t => t.priority === "Low").length, [allTopics]);
+
+  const notStarted = useMemo(() => allTopics.filter(t => t.status === "Not Started").length, [allTopics]);
+  const inProgress = useMemo(() => allTopics.filter(t => t.status === "In Progress").length, [allTopics]);
+  const done = useMemo(() => allTopics.filter(t => t.status === "Done").length, [allTopics]);
+  const revised = useMemo(() => allTopics.filter(t => t.status === "Revised").length, [allTopics]);
+  const completed = done + revised;
+
+  const subjectCounts = useMemo(() => SUBJECTS.map(s => ({
+    ...s,
+    count: s.keys.reduce((sum, k) => sum + loadTopics(k).length, 0),
+  })), []);
+
+  const startDate = useMemo(() => getScheduleStartDate(), []);
+  const startLabel = startDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const monthLabel = startDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
   const handleExportAll = () => {
     const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS);
     if (!csv) return;
-    downloadCSV(csv, "final-year-revision-schedule-april-2026.csv");
+    downloadCSV(csv, `final-year-revision-schedule.csv`);
     setExportAllState("done");
     setTimeout(() => setExportAllState("idle"), 3000);
   };
@@ -130,45 +141,184 @@ export default function Home() {
   const handleExportSeparated = async () => {
     const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS);
     if (files.length === 0) return;
-
     setExportSepState("downloading");
     setDownloadProgress(files.map(f => f.parentLabel));
-
-    await downloadZip(files, "revision-schedule-april-2026.zip");
-
+    await downloadZip(files, `revision-schedule.zip`);
     setExportSepState("done");
-    setTimeout(() => {
-      setExportSepState("idle");
-      setDownloadProgress([]);
-    }, 4000);
+    setTimeout(() => { setExportSepState("idle"); setDownloadProgress([]); }, 4000);
   };
 
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-3xl mx-auto px-4 py-10">
 
+        {/* Header */}
         <div className="mb-8 text-center">
           <div className="flex items-center justify-center gap-2 mb-2">
             <BookOpen className="w-7 h-7 text-primary" />
             <h1 className="text-3xl font-bold text-foreground">Final Year Study Planner</h1>
           </div>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage your study topics and generate your 1-month revision schedule for April 2026.
+            Manage topics across all subjects and generate your revision schedule starting <strong>{startLabel}</strong>.
           </p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary/10 text-primary text-sm font-medium px-4 py-1.5">
-            <BookOpen className="w-4 h-4" />
-            {totalTopics} total topics across all subjects
-          </div>
         </div>
 
+        {/* ─── Dashboard ─────────────────────────────────────────────────── */}
+        <div className="mb-6 rounded-xl border border-border bg-white shadow-sm overflow-hidden">
+          <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-primary" />
+            <h2 className="font-semibold text-sm text-foreground">Dashboard</h2>
+            <span className="ml-auto text-xs text-muted-foreground">{monthLabel} Revision</span>
+          </div>
+
+          {totalTopics === 0 ? (
+            <div className="px-5 py-8 text-center">
+              <p className="text-sm text-muted-foreground">No topics added yet. Click a subject below to get started.</p>
+            </div>
+          ) : (
+            <div className="p-5 space-y-5">
+              {/* Stat cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-lg border border-border bg-primary/5 p-3">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <BookOpen className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-xs text-muted-foreground font-medium">Total</span>
+                  </div>
+                  <p className="text-2xl font-bold text-primary">{totalTopics}</p>
+                  <p className="text-[11px] text-muted-foreground">topics</p>
+                </div>
+
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <AlertCircle className="w-3.5 h-3.5 text-red-600" />
+                    <span className="text-xs text-muted-foreground font-medium">High Priority</span>
+                  </div>
+                  <p className="text-2xl font-bold text-red-600">{highCount}</p>
+                  <p className="text-[11px] text-muted-foreground">{pct(highCount, totalTopics)}% of total</p>
+                </div>
+
+                <div className="rounded-lg border border-green-200 bg-green-50 p-3">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+                    <span className="text-xs text-muted-foreground font-medium">Completed</span>
+                  </div>
+                  <p className="text-2xl font-bold text-green-600">{completed}</p>
+                  <p className="text-[11px] text-muted-foreground">Done + Revised</p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Clock className="w-3.5 h-3.5 text-slate-500" />
+                    <span className="text-xs text-muted-foreground font-medium">Not Started</span>
+                  </div>
+                  <p className="text-2xl font-bold text-slate-600">{notStarted}</p>
+                  <p className="text-[11px] text-muted-foreground">{pct(notStarted, totalTopics)}% remaining</p>
+                </div>
+              </div>
+
+              {/* Progress bar */}
+              <div>
+                <div className="flex justify-between items-center mb-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1">
+                    <TrendingUp className="w-3 h-3" /> Overall Progress
+                  </span>
+                  <span className="text-xs font-semibold text-green-600">{pct(completed, totalTopics)}% complete</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-green-500 transition-all duration-500"
+                    style={{ width: `${pct(completed, totalTopics)}%` }}
+                  />
+                </div>
+                <div className="flex gap-3 mt-1.5 flex-wrap">
+                  {[
+                    { label: "Not Started", val: notStarted, color: "bg-slate-300" },
+                    { label: "In Progress", val: inProgress, color: "bg-amber-400" },
+                    { label: "Done", val: done, color: "bg-emerald-400" },
+                    { label: "Revised", val: revised, color: "bg-green-600" },
+                  ].map(s => (
+                    <span key={s.label} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <span className={`w-2 h-2 rounded-full ${s.color}`} />
+                      {s.label} ({s.val})
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Priority breakdown */}
+              <div>
+                <p className="text-xs font-medium text-foreground mb-1.5 flex items-center gap-1">
+                  <Target className="w-3 h-3" /> Priority Breakdown
+                </p>
+                <div className="h-3 rounded-full overflow-hidden flex gap-px bg-muted">
+                  {highCount > 0 && (
+                    <div
+                      className="h-full bg-red-500 transition-all duration-500"
+                      style={{ width: `${pct(highCount, totalTopics)}%` }}
+                      title={`High: ${highCount}`}
+                    />
+                  )}
+                  {medCount > 0 && (
+                    <div
+                      className="h-full bg-amber-400 transition-all duration-500"
+                      style={{ width: `${pct(medCount, totalTopics)}%` }}
+                      title={`Medium: ${medCount}`}
+                    />
+                  )}
+                  {lowCount > 0 && (
+                    <div
+                      className="h-full bg-blue-400 transition-all duration-500"
+                      style={{ width: `${pct(lowCount, totalTopics)}%` }}
+                      title={`Low: ${lowCount}`}
+                    />
+                  )}
+                </div>
+                <div className="flex gap-3 mt-1.5">
+                  {[
+                    { label: "High", val: highCount, color: "bg-red-500" },
+                    { label: "Medium", val: medCount, color: "bg-amber-400" },
+                    { label: "Low", val: lowCount, color: "bg-blue-400" },
+                  ].map(p => (
+                    <span key={p.label} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <span className={`w-2 h-2 rounded-full ${p.color}`} />
+                      {p.label} ({p.val})
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Per-subject breakdown */}
+              <div>
+                <p className="text-xs font-medium text-foreground mb-2">Topics per Subject</p>
+                <div className="space-y-1.5">
+                  {subjectCounts.map(s => (
+                    <div key={s.label} className="flex items-center gap-2">
+                      <span className="text-sm w-5">{s.icon}</span>
+                      <span className="text-xs text-muted-foreground w-28 shrink-0 truncate">{s.label}</span>
+                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${s.barColor}`}
+                          style={{ width: totalTopics > 0 ? `${pct(s.count, totalTopics)}%` : "0%" }}
+                        />
+                      </div>
+                      <span className="text-xs font-medium text-muted-foreground w-6 text-right">{s.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ─── Export Panel ──────────────────────────────────────────────── */}
         <div className="mb-6 rounded-xl border-2 border-primary/20 bg-primary/5 p-5 space-y-4">
           <div className="flex items-start gap-3">
             <FileSpreadsheet className="w-6 h-6 text-primary mt-0.5 shrink-0" />
             <div>
               <h2 className="font-semibold text-foreground">Export Revision Schedule</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Dates are calculated from <strong>all topics combined</strong> — one shared April 2026 calendar,
-                sorted by priority (High first). Topics spread evenly across April 1–30, Second Study = +14 days.
+                Dates calculated from <strong>all topics combined</strong> — one shared calendar starting {startLabel},
+                sorted by priority (High first). Second Study = First + 14 days.
               </p>
             </div>
           </div>
@@ -182,17 +332,10 @@ export default function Home() {
               <p className="text-xs text-muted-foreground mb-3">
                 All subjects in one CSV — best for a single Notion database.
               </p>
-              <Button
-                size="sm"
-                onClick={handleExportAll}
-                disabled={totalTopics === 0 || exportAllState === "downloading"}
-                className="w-full gap-2"
-              >
-                {exportAllState === "done" ? (
-                  <><CheckCircle2 className="w-4 h-4" /> Downloaded!</>
-                ) : (
-                  <><Download className="w-4 h-4" /> Export All in One File</>
-                )}
+              <Button size="sm" onClick={handleExportAll} disabled={totalTopics === 0 || exportAllState === "downloading"} className="w-full gap-2">
+                {exportAllState === "done"
+                  ? <><CheckCircle2 className="w-4 h-4" /> Downloaded!</>
+                  : <><Download className="w-4 h-4" /> Export All in One File</>}
               </Button>
             </div>
 
@@ -202,24 +345,15 @@ export default function Home() {
                 <span className="text-sm font-semibold text-foreground">Separate Files</span>
               </div>
               <p className="text-xs text-muted-foreground mb-3">
-                Downloads a <strong>.zip</strong> containing one CSV per sub-subject (Dermatology, Forensic, ENT…). Extract and import each into its own nested Notion page.
+                Downloads a <strong>.zip</strong> with one CSV per sub-subject. Import each into its own nested Notion page.
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleExportSeparated}
-                disabled={totalTopics === 0 || exportSepState === "downloading"}
-                className="w-full gap-2"
-              >
-                {exportSepState === "downloading" ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Building ZIP…</>
-                ) : exportSepState === "done" ? (
-                  <><CheckCircle2 className="w-4 h-4 text-green-600" /> ZIP Downloaded!</>
-                ) : (
-                  <><Files className="w-4 h-4" /> Export as ZIP (Separate Files)</>
-                )}
+              <Button size="sm" variant="outline" onClick={handleExportSeparated} disabled={totalTopics === 0 || exportSepState === "downloading"} className="w-full gap-2">
+                {exportSepState === "downloading"
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Building ZIP…</>
+                  : exportSepState === "done"
+                    ? <><CheckCircle2 className="w-4 h-4 text-green-600" /> ZIP Downloaded!</>
+                    : <><Files className="w-4 h-4" /> Export as ZIP (Separate Files)</>}
               </Button>
-
               {(exportSepState === "downloading" || exportSepState === "done") && downloadProgress.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {downloadProgress.map(label => (
@@ -239,22 +373,23 @@ export default function Home() {
           <div className="border-t border-primary/10 pt-3">
             <p className="text-xs text-muted-foreground mb-1.5 font-medium">CSV columns (Notion-ready):</p>
             <div className="flex flex-wrap gap-1">
-              {["Name", "Subject", "Parent Subject", "Files and Media", "Video Link", "University Lecturer", "Amboss", "First Study Date", "Second Study Date", "Notes", "Status", "Difficulty Level", "Priority", "From"].map(col => (
+              {["Name","Subject","Parent Subject","Files and Media","Video Link","University Lecturer","Amboss","First Study Date","Second Study Date","Notes","Status","Difficulty Level","Priority","From"].map(col => (
                 <span key={col} className="text-xs bg-white border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
               ))}
             </div>
           </div>
         </div>
 
+        {/* Calendar */}
         <div className="mb-6">
           <CalendarView />
         </div>
 
+        {/* Subjects */}
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Subjects</h2>
-
         <div className="grid grid-cols-1 gap-3">
           {SUBJECTS.map(subject => {
-            const count = getCount(subject.keys);
+            const count = subjectCounts.find(s => s.label === subject.label)?.count ?? 0;
             return (
               <button
                 key={subject.path}
@@ -269,9 +404,7 @@ export default function Home() {
                       <ChevronRight className="w-4 h-4 opacity-50 group-hover:translate-x-0.5 transition-transform" />
                     </h2>
                     <p className="text-xs text-muted-foreground mt-0.5">{subject.description}</p>
-                    <p className={`text-xs font-medium mt-0.5 ${subject.text}`}>
-                      {count} topic{count !== 1 ? "s" : ""}
-                    </p>
+                    <p className={`text-xs font-medium mt-0.5 ${subject.text}`}>{count} topic{count !== 1 ? "s" : ""}</p>
                   </div>
                 </div>
               </button>
