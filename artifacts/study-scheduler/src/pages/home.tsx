@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { useAuth } from "@workspace/replit-auth-web";
 import CalendarView from "@/components/calendar-view";
 import {
   loadTopics,
@@ -14,7 +15,7 @@ import {
 } from "@/lib/topics";
 import {
   BookOpen, ChevronRight, Download, FileSpreadsheet, CheckCircle2, Files,
-  Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp,
+  Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -105,6 +106,7 @@ export default function Home() {
   const [exportAllState, setExportAllState] = useState<ExportMode>("idle");
   const [exportSepState, setExportSepState] = useState<ExportMode>("idle");
   const [downloadProgress, setDownloadProgress] = useState<string[]>([]);
+  const { user, logout } = useAuth();
 
   const allTopics: Topic[] = useMemo(() =>
     SUBJECTS.flatMap(s => s.keys.flatMap(k => loadTopics(k))), []);
@@ -151,6 +153,30 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-3xl mx-auto px-4 py-10">
+
+        {/* User bar */}
+        {user && (
+          <div className="flex items-center justify-between mb-6 bg-white rounded-xl border border-border shadow-sm px-4 py-2.5">
+            <div className="flex items-center gap-2.5">
+              {user.profileImageUrl ? (
+                <img src={user.profileImageUrl} alt="avatar" className="w-8 h-8 rounded-full" />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                  <User className="w-4 h-4 text-primary" />
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium text-foreground leading-none">
+                  {user.firstName ? `${user.firstName}${user.lastName ? " " + user.lastName : ""}` : user.email ?? "Student"}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">Final Year Medicine</p>
+              </div>
+            </div>
+            <Button size="sm" variant="ghost" onClick={logout} className="gap-1.5 text-xs text-muted-foreground">
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
+            </Button>
+          </div>
+        )}
 
         {/* Header */}
         <div className="mb-8 text-center">
