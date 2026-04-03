@@ -90,10 +90,20 @@ export default function CalendarView() {
       const canvas = await html2canvas(calendarRef.current, {
         backgroundColor: "#ffffff", scale: 2, useCORS: true, logging: false,
       });
-      const link = document.createElement("a");
-      link.download = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const fileName = `study-schedule-${year}-${String(month + 1).padStart(2, "0")}.png`;
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }, "image/png");
+    } catch (err) {
+      console.error("Failed to save image:", err);
     } finally {
       setDownloading(false);
     }
