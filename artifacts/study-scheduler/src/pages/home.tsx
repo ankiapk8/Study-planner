@@ -16,7 +16,7 @@ import {
   type Topic,
 } from "@/lib/topics";
 import {
-  BookOpen, ChevronRight, Download, FileSpreadsheet, CheckCircle2, Files,
+  BookOpen, ChevronRight, ChevronDown, Download, FileSpreadsheet, CheckCircle2, Files,
   Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
   HardDriveDownload, HardDriveUpload, ShieldCheck, TriangleAlert,
 } from "lucide-react";
@@ -156,6 +156,10 @@ export default function Home() {
   const importRef = useRef<HTMLInputElement>(null);
   const [importStatus, setImportStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
+  const [dashOpen, setDashOpen] = useState(true);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -211,12 +215,20 @@ export default function Home() {
 
         {/* ─── Dashboard ─────────────────────────────────────────────────── */}
         <div className="mb-6 rounded-xl border border-border bg-white shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+          <button
+            onClick={() => setDashOpen(o => !o)}
+            className="w-full px-5 py-3 border-b border-border flex items-center gap-2 hover:bg-muted/30 transition-colors text-left"
+          >
             <BarChart3 className="w-4 h-4 text-primary" />
             <h2 className="font-semibold text-sm text-foreground">Dashboard</h2>
-            <span className="ml-auto text-xs text-muted-foreground">{monthLabel} Revision</span>
-          </div>
+            <span className="ml-auto flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">{monthLabel} Revision</span>
+              <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-300 ${dashOpen ? "rotate-180" : ""}`} />
+            </span>
+          </button>
 
+          <div style={{ gridTemplateRows: dashOpen ? "1fr" : "0fr" }} className="grid transition-[grid-template-rows] duration-300 ease-in-out">
+            <div className="overflow-hidden">
           {totalTopics === 0 ? (
             <div className="px-5 py-8 text-center">
               <p className="text-sm text-muted-foreground">No topics added yet. Click a subject below to get started.</p>
@@ -354,20 +366,31 @@ export default function Home() {
               </div>
             </div>
           )}
+            </div>
+          </div>
         </div>
 
         {/* ─── Export Panel ──────────────────────────────────────────────── */}
-        <div className="mb-6 rounded-xl border-2 border-primary/20 bg-primary/5 p-5 space-y-4">
-          <div className="flex items-start gap-3">
-            <FileSpreadsheet className="w-6 h-6 text-primary mt-0.5 shrink-0" />
-            <div>
-              <h2 className="font-semibold text-foreground">Export Revision Schedule</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Dates calculated from <strong>all topics combined</strong> — one shared calendar starting {startLabel},
-                sorted by priority (High first). Second Study = First + 14 days.
-              </p>
+        <div className="mb-6 rounded-xl border border-border bg-white shadow-sm overflow-hidden">
+          <button
+            onClick={() => setExportOpen(o => !o)}
+            className="w-full px-5 py-3 border-b border-border flex items-center gap-2 hover:bg-muted/30 transition-colors text-left"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
+            <div className="min-w-0">
+              <h2 className="font-semibold text-sm text-foreground">Export Revision Schedule</h2>
+              <p className="text-xs text-muted-foreground">Notion-ready CSV — all subjects combined or per subject</p>
             </div>
-          </div>
+            <ChevronDown className={`ml-auto w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-300 ${exportOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          <div style={{ gridTemplateRows: exportOpen ? "1fr" : "0fr" }} className="grid transition-[grid-template-rows] duration-300 ease-in-out">
+            <div className="overflow-hidden">
+          <div className="p-5 space-y-4">
+          <p className="text-xs text-muted-foreground">
+            Dates calculated from <strong>all topics combined</strong> — one shared calendar starting {startLabel},
+            sorted by priority (High first). Second Study = First + 14 days.
+          </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-lg border border-primary/15 bg-white p-4">
@@ -416,25 +439,35 @@ export default function Home() {
             <p className="text-xs text-muted-foreground text-center">Add topics to subjects below to enable export.</p>
           )}
 
-          <div className="border-t border-primary/10 pt-3">
+          <div className="border-t border-border pt-3">
             <p className="text-xs text-muted-foreground mb-1.5 font-medium">CSV columns (Notion-ready):</p>
             <div className="flex flex-wrap gap-1">
               {["Name","Subject","Parent Subject","Files and Media","Video Link","University Lecturer","Amboss","First Study Date","Second Study Date","Notes","Status","Difficulty Level","Priority","From"].map(col => (
-                <span key={col} className="text-xs bg-white border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
+                <span key={col} className="text-xs bg-muted border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
               ))}
+            </div>
+          </div>
+          </div>
             </div>
           </div>
         </div>
 
         {/* ─── Backup & Restore ─────────────────────────────────────────── */}
         <div className="mb-6 rounded-xl border border-border bg-white shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-border flex items-center gap-2">
-            <HardDriveDownload className="w-5 h-5 text-primary shrink-0" />
-            <div>
-              <h2 className="font-semibold text-foreground text-sm">Backup &amp; Restore</h2>
+          <button
+            onClick={() => setBackupOpen(o => !o)}
+            className="w-full px-5 py-3 border-b border-border flex items-center gap-2 hover:bg-muted/30 transition-colors text-left"
+          >
+            <HardDriveDownload className="w-4 h-4 text-primary shrink-0" />
+            <div className="min-w-0">
+              <h2 className="font-semibold text-sm text-foreground">Backup &amp; Restore</h2>
               <p className="text-xs text-muted-foreground">Transfer your data to another device</p>
             </div>
-          </div>
+            <ChevronDown className={`ml-auto w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-300 ${backupOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          <div style={{ gridTemplateRows: backupOpen ? "1fr" : "0fr" }} className="grid transition-[grid-template-rows] duration-300 ease-in-out">
+            <div className="overflow-hidden">
           <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Export backup */}
             <div className="rounded-lg border border-border bg-muted/30 p-4">
@@ -482,6 +515,8 @@ export default function Home() {
                   {importStatus.message}
                 </div>
               )}
+            </div>
+          </div>
             </div>
           </div>
         </div>
