@@ -4,7 +4,7 @@ import {
   getScheduleStartDate, setScheduleStartDate, getScheduleWindowDays, isoDate,
   loadTopics, saveTopics,
 } from "@/lib/topics";
-import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil } from "lucide-react";
+import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil, ExternalLink, Video, BookOpen, FileText, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -54,6 +54,12 @@ function dominantPriority(items: ScheduledItem[]): Priority {
 const MAX_VISIBLE = 3;
 const PRIORITIES: Priority[] = ["High", "Medium", "Low"];
 const STATUSES: Status[] = ["Not Started", "In Progress", "Done", "Revised"];
+
+function ensureUrl(raw: string): string {
+  const s = raw.trim();
+  if (!s) return s;
+  return /^https?:\/\//i.test(s) ? s : `https://${s}`;
+}
 
 export default function CalendarView() {
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
@@ -334,6 +340,54 @@ export default function CalendarView() {
                     <span className="text-[10px] text-muted-foreground">{item.subjectLabel} · {item.parentLabel}</span>
                   </div>
                 </div>
+
+                {/* Attached resources */}
+                {(item.topic.filesAndMedia || item.topic.videoLink || item.topic.amboss || item.topic.notes) && (
+                  <div className="mb-2 space-y-1">
+                    {item.topic.filesAndMedia && (
+                      <a
+                        href={ensureUrl(item.topic.filesAndMedia)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-[10px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-1 hover:bg-blue-100 transition-colors truncate"
+                      >
+                        <FileText className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{item.topic.filesAndMedia}</span>
+                        <ExternalLink className="w-2.5 h-2.5 shrink-0 ml-auto" />
+                      </a>
+                    )}
+                    {item.topic.videoLink && (
+                      <a
+                        href={ensureUrl(item.topic.videoLink)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-[10px] font-medium text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1 hover:bg-red-100 transition-colors truncate"
+                      >
+                        <Video className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{item.topic.videoLink}</span>
+                        <ExternalLink className="w-2.5 h-2.5 shrink-0 ml-auto" />
+                      </a>
+                    )}
+                    {item.topic.amboss && (
+                      <a
+                        href={ensureUrl(item.topic.amboss)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1 hover:bg-emerald-100 transition-colors truncate"
+                      >
+                        <BookOpen className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{item.topic.amboss}</span>
+                        <ExternalLink className="w-2.5 h-2.5 shrink-0 ml-auto" />
+                      </a>
+                    )}
+                    {item.topic.notes && (
+                      <div className="flex items-start gap-1.5 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                        <StickyNote className="w-3 h-3 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{item.topic.notes}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Priority selector */}
                 <div className="mb-1.5">
