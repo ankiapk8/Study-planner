@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
-  computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority,
+  computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority, type Status,
   getScheduleStartDate, setScheduleStartDate, getScheduleWindowDays, isoDate,
+  loadTopics, saveTopics,
 } from "@/lib/topics";
-import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download } from "lucide-react";
+import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -21,8 +22,27 @@ const PRIORITY_CELL_BG: Record<Priority, string> = {
   Low: "bg-blue-50 border-blue-200",
 };
 const PRIORITY_TEXT: Record<Priority, string> = { High: "text-red-700", Medium: "text-amber-700", Low: "text-blue-700" };
-const PRIORITY_BADGE: Record<Priority, string> = {
-  High: "bg-red-100 text-red-700", Medium: "bg-amber-100 text-amber-700", Low: "bg-blue-100 text-blue-700",
+const PRIORITY_BTN: Record<Priority, string> = {
+  High: "bg-red-100 text-red-700 border-red-200 hover:bg-red-200",
+  Medium: "bg-amber-100 text-amber-700 border-amber-200 hover:bg-amber-200",
+  Low: "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-200",
+};
+const PRIORITY_BTN_ACTIVE: Record<Priority, string> = {
+  High: "bg-red-500 text-white border-red-500",
+  Medium: "bg-amber-400 text-white border-amber-400",
+  Low: "bg-blue-400 text-white border-blue-400",
+};
+const STATUS_BTN: Record<Status, string> = {
+  "Not Started": "bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200",
+  "In Progress": "bg-yellow-100 text-yellow-700 border-yellow-200 hover:bg-yellow-200",
+  "Done": "bg-green-100 text-green-700 border-green-200 hover:bg-green-200",
+  "Revised": "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-200",
+};
+const STATUS_BTN_ACTIVE: Record<Status, string> = {
+  "Not Started": "bg-gray-500 text-white border-gray-500",
+  "In Progress": "bg-yellow-400 text-white border-yellow-400",
+  "Done": "bg-green-500 text-white border-green-500",
+  "Revised": "bg-blue-400 text-white border-blue-400",
 };
 
 function dominantPriority(items: ScheduledItem[]): Priority {
@@ -32,6 +52,8 @@ function dominantPriority(items: ScheduledItem[]): Priority {
 }
 
 const MAX_VISIBLE = 3;
+const PRIORITIES: Priority[] = ["High", "Medium", "Low"];
+const STATUSES: Status[] = ["Not Started", "In Progress", "Done", "Revised"];
 
 export default function CalendarView() {
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
@@ -40,11 +62,13 @@ export default function CalendarView() {
   const [downloading, setDownloading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>("");
+  const [scheduleVersion, setScheduleVersion] = useState(0);
   const calendarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 50); return () => clearTimeout(t); }, []);
 
-  const schedule = useMemo(() => computeSchedule(ALL_SUBJECT_GROUPS, startDate), [startDate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const schedule = useMemo(() => computeSchedule(ALL_SUBJECT_GROUPS, startDate), [startDate, scheduleVersion]);
 
   const byDay = useMemo(() => {
     const map = new Map<number, ScheduledItem[]>();
@@ -64,6 +88,13 @@ export default function CalendarView() {
     setStartDateState(newDate);
     setSelectedDay(null);
   };
+
+  const handleTopicEdit = useCallback((storageKey: string, topicId: string, changes: Partial<{ priority: Priority; status: Status }>) => {
+    const topics = loadTopics(storageKey);
+    const updated = topics.map(t => t.id === topicId ? { ...t, ...changes } : t);
+    saveTopics(storageKey, updated);
+    setScheduleVersion(v => v + 1);
+  }, []);
 
   const month = startDate.getMonth();
   const year = startDate.getFullYear();
@@ -123,21 +154,15 @@ export default function CalendarView() {
           onClick={(e) => { if (e.target === e.currentTarget) closePreview(); }}
         >
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-in zoom-in-95 duration-200 overflow-hidden">
-            {/* Modal header */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
               <div className="flex items-center gap-2">
                 <ImageDown className="w-4 h-4 text-primary" />
                 <span className="font-semibold text-sm text-foreground">Schedule Image</span>
               </div>
-              <button
-                onClick={closePreview}
-                className="text-muted-foreground hover:text-foreground transition-colors"
-              >
+              <button onClick={closePreview} className="text-muted-foreground hover:text-foreground transition-colors">
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            {/* Image — long-press here on iPad to Save to Photos */}
             <div className="p-4 bg-muted/30 flex justify-center overflow-auto max-h-[55vh]">
               <img
                 src={previewUrl}
@@ -146,10 +171,7 @@ export default function CalendarView() {
                 style={{ touchAction: "pinch-zoom", WebkitUserSelect: "none" }}
               />
             </div>
-
-            {/* Footer actions */}
             <div className="px-5 py-4 border-t border-border flex flex-col gap-2.5">
-              {/* Real <a> tag — Safari honours download for blob: URLs; never blocked */}
               <a
                 href={previewUrl}
                 download={fileName}
@@ -161,10 +183,7 @@ export default function CalendarView() {
               <p className="text-center text-xs text-muted-foreground">
                 📱 On iPad / iPhone, long-press the image above and choose <em>Save to Photos</em>
               </p>
-              <button
-                onClick={closePreview}
-                className="w-full text-xs text-muted-foreground hover:text-foreground py-1 transition-colors"
-              >
+              <button onClick={closePreview} className="w-full text-xs text-muted-foreground hover:text-foreground py-1 transition-colors">
                 Close
               </button>
             </div>
@@ -189,7 +208,6 @@ export default function CalendarView() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Start date picker */}
           <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5">
             <CalendarClock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <label className="text-xs text-muted-foreground font-medium whitespace-nowrap">Starts:</label>
@@ -293,7 +311,7 @@ export default function CalendarView() {
         </div>
       </div>
 
-      {/* Selected day detail */}
+      {/* Selected day detail — with inline editing */}
       {selectedDay !== null && selectedItems.length > 0 && (
         <div className={`mx-3 mb-3 rounded-lg border p-3 animate-in fade-in slide-in-from-top-2 duration-200 ${PRIORITY_CELL_BG[dominantPriority(selectedItems)]}`}>
           <div className="flex items-center justify-between mb-2">
@@ -304,19 +322,52 @@ export default function CalendarView() {
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-3">
             {selectedItems.map((item, i) => (
               <div key={item.topic.id} style={{ animationDelay: `${i * 40}ms` }}
-                className="flex items-start gap-2 animate-in fade-in slide-in-from-left-2 duration-150">
-                <span className={`mt-1 shrink-0 w-1.5 h-1.5 rounded-full ${PRIORITY_BG[item.topic.priority]}`} />
-                <div className="min-w-0 flex-1">
-                  <span className="text-xs font-medium text-foreground block">{item.topic.name}</span>
-                  <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                    <span className="text-[10px] text-muted-foreground">{item.subjectLabel}</span>
-                    <span className="text-[10px] text-muted-foreground">·</span>
-                    <span className={`text-[10px] font-medium px-1 py-0.5 rounded ${PRIORITY_BADGE[item.topic.priority]}`}>{item.topic.priority}</span>
-                    <span className="text-[10px] text-muted-foreground">·</span>
-                    <span className="text-[10px] text-muted-foreground">{item.topic.status}</span>
+                className="animate-in fade-in slide-in-from-left-2 duration-150 bg-white/70 rounded-lg border border-white/80 p-2.5">
+                {/* Topic name + subject */}
+                <div className="flex items-start gap-2 mb-2">
+                  <Pencil className="w-3 h-3 text-muted-foreground mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-foreground block">{item.topic.name}</span>
+                    <span className="text-[10px] text-muted-foreground">{item.subjectLabel} · {item.parentLabel}</span>
+                  </div>
+                </div>
+
+                {/* Priority selector */}
+                <div className="mb-1.5">
+                  <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Priority</p>
+                  <div className="flex gap-1 flex-wrap">
+                    {PRIORITIES.map(p => (
+                      <button
+                        key={p}
+                        onClick={() => handleTopicEdit(item.storageKey, item.topic.id, { priority: p })}
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition-colors ${
+                          item.topic.priority === p ? PRIORITY_BTN_ACTIVE[p] : PRIORITY_BTN[p]
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Status selector */}
+                <div>
+                  <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide mb-1">Status</p>
+                  <div className="flex gap-1 flex-wrap">
+                    {STATUSES.map(s => (
+                      <button
+                        key={s}
+                        onClick={() => handleTopicEdit(item.storageKey, item.topic.id, { status: s })}
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition-colors ${
+                          item.topic.status === s ? STATUS_BTN_ACTIVE[s] : STATUS_BTN[s]
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>

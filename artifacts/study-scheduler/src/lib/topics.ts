@@ -136,6 +136,7 @@ export interface ScheduledItem {
   topic: Topic;
   subjectLabel: string;
   parentLabel: string;
+  storageKey: string;
   firstDate: Date;
   secondDate: Date;
 }
@@ -180,6 +181,7 @@ export function computeSchedule(groups: SubjectGroup[], startDate?: Date): Sched
     topic,
     subjectLabel: allEntries[i].subjectLabel,
     parentLabel: allEntries[i].parentLabel,
+    storageKey: allEntries[i].storageKey,
     firstDate,
     secondDate,
   }));
@@ -479,6 +481,53 @@ export const DIFFICULTY_COLORS: Record<Difficulty, string> = {
   Medium: "bg-yellow-100 text-yellow-700",
   Hard: "bg-red-100 text-red-700",
 };
+
+export interface BackupData {
+  version: 1;
+  exportedAt: string;
+  scheduleStartDate: string | null;
+  topics: Record<string, Topic[]>;
+}
+
+export function exportBackup(groups: SubjectGroup[]): void {
+  const data: BackupData = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    scheduleStartDate: localStorage.getItem(SCHEDULE_START_KEY),
+    topics: {},
+  };
+  groups.forEach(g => {
+    data.topics[g.storageKey] = loadTopics(g.storageKey);
+  });
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `study-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function importBackup(json: string, groups: SubjectGroup[]): { ok: boolean; message: string } {
+  try {
+    const data: BackupData = JSON.parse(json);
+    if (data.version !== 1 || !data.topics || typeof data.topics !== "object") {
+      return { ok: false, message: "Invalid backup file format." };
+    }
+    groups.forEach(g => {
+      if (Array.isArray(data.topics[g.storageKey])) {
+        saveTopics(g.storageKey, data.topics[g.storageKey]);
+      }
+    });
+    if (data.scheduleStartDate) {
+      localStorage.setItem(SCHEDULE_START_KEY, data.scheduleStartDate);
+    }
+    return { ok: true, message: "Backup restored successfully." };
+  } catch {
+    return { ok: false, message: "Could not read backup file — it may be corrupted." };
+  }
+}
 
 export const ALL_SUBJECT_GROUPS: SubjectGroup[] = [
   { parentLabel: "Sub Medicine", subjectLabel: "Dermatology", storageKey: "dermatology" },

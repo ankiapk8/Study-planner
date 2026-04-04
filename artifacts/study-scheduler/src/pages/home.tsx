@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import CalendarView from "@/components/calendar-view";
@@ -8,6 +8,8 @@ import {
   generateSeparatedCSVs,
   downloadCSV,
   downloadZip,
+  exportBackup,
+  importBackup,
   ALL_SUBJECT_GROUPS,
   getScheduleStartDate,
   type SubjectGroup,
@@ -16,6 +18,7 @@ import {
 import {
   BookOpen, ChevronRight, Download, FileSpreadsheet, CheckCircle2, Files,
   Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
+  HardDriveDownload, HardDriveUpload, ShieldCheck, TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -148,6 +151,23 @@ export default function Home() {
     await downloadZip(files, `revision-schedule.zip`);
     setExportSepState("done");
     setTimeout(() => { setExportSepState("idle"); setDownloadProgress([]); }, 4000);
+  };
+
+  const importRef = useRef<HTMLInputElement>(null);
+  const [importStatus, setImportStatus] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const json = ev.target?.result as string;
+      const result = importBackup(json, ALL_SUBJECT_GROUPS);
+      setImportStatus(result);
+      if (result.ok) setTimeout(() => window.location.reload(), 1200);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
   };
 
   return (
@@ -402,6 +422,66 @@ export default function Home() {
               {["Name","Subject","Parent Subject","Files and Media","Video Link","University Lecturer","Amboss","First Study Date","Second Study Date","Notes","Status","Difficulty Level","Priority","From"].map(col => (
                 <span key={col} className="text-xs bg-white border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
               ))}
+            </div>
+          </div>
+        </div>
+
+        {/* ─── Backup & Restore ─────────────────────────────────────────── */}
+        <div className="mb-6 rounded-xl border border-border bg-white shadow-sm overflow-hidden">
+          <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+            <HardDriveDownload className="w-5 h-5 text-primary shrink-0" />
+            <div>
+              <h2 className="font-semibold text-foreground text-sm">Backup &amp; Restore</h2>
+              <p className="text-xs text-muted-foreground">Transfer your data to another device</p>
+            </div>
+          </div>
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Export backup */}
+            <div className="rounded-lg border border-border bg-muted/30 p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <HardDriveDownload className="w-4 h-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">Export Backup</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">
+                Downloads all your topics and schedule settings as a <code>.json</code> file. Store it safely.
+              </p>
+              <Button size="sm" onClick={() => exportBackup(ALL_SUBJECT_GROUPS)} className="w-full gap-2" disabled={totalTopics === 0}>
+                <HardDriveDownload className="w-4 h-4" /> Download Backup
+              </Button>
+              {totalTopics === 0 && (
+                <p className="text-[10px] text-muted-foreground mt-1.5 text-center">Add topics first to create a backup.</p>
+              )}
+            </div>
+
+            {/* Import backup */}
+            <div className="rounded-lg border border-border bg-muted/30 p-4">
+              <div className="flex items-center gap-2 mb-1">
+                <HardDriveUpload className="w-4 h-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">Restore Backup</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">
+                Upload a backup file to restore all topics on this device. <strong>Existing data will be overwritten.</strong>
+              </p>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={handleImportFile}
+              />
+              <Button size="sm" variant="outline" onClick={() => importRef.current?.click()} className="w-full gap-2">
+                <HardDriveUpload className="w-4 h-4" /> Choose Backup File
+              </Button>
+              {importStatus && (
+                <div className={`mt-2 flex items-center gap-1.5 text-xs rounded p-1.5 ${
+                  importStatus.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
+                }`}>
+                  {importStatus.ok
+                    ? <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    : <TriangleAlert className="w-3.5 h-3.5 shrink-0" />}
+                  {importStatus.message}
+                </div>
+              )}
             </div>
           </div>
         </div>
