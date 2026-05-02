@@ -6,3 +6,9 @@ id = "4Am7H5tej36aq9LIZvb8F"
 uri = "file://AI_PROMPTS.md"
 type = "text"
 title = "AI_PROMPTS.md — Study Planner Rebuild Guide"
+
+[[outputs]]
+id = "GxYaQiUhjTqVV2UuV56QJ"
+uri = "file://MASTER_PROMPT.md"
+type = "text"
+title = "MASTER_PROMPT.md — Attach to any AI agent to rebuild this app"
