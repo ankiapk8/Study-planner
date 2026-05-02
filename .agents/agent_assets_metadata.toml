@@ -12,3 +12,9 @@ id = "GxYaQiUhjTqVV2UuV56QJ"
 uri = "file://MASTER_PROMPT.md"
 type = "text"
 title = "MASTER_PROMPT.md — Attach to any AI agent to rebuild this app"
+
+[[outputs]]
+id = "4rDhegjZ6QiyAafq0OwX-"
+uri = "file://Task-1-Auth-Dashboard-Bug-Fixes.md"
+type = "text"
+title = "Task-1-Auth-Dashboard-Bug-Fixes.md"

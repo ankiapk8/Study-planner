@@ -1,0 +1,41 @@
+1 - Auth, Dashboard, and Bug Fixes
+
+What & Why
+
+Add Replit Auth to protect the app, create a dashboard landing page, allow users to pick a custom schedule start date, and fix a Tailwind CSS color compatibility error that crashes the app.
+
+Done looks like
+
+The app loads without any overlay error about "oklab" color functions
+Unauthenticated visitors see a landing/login page with a "Log in" button
+After logging in, users are redirected to the dashboard
+The dashboard shows overall study progress: total topics, counts by status (Not Started / In Progress / Done / Revised), and a per-subject breakdown
+The dashboard has a date picker input that lets the user set the schedule start date (defaults to today); changing it regenerates the study schedule from that date
+The schedule calendar and CSV export both use the user-selected start date, not a hardcoded one
+The nav/header shows the logged-in user's name and a "Log out" button
+All existing routes (subject and topic pages) remain accessible only when authenticated; unauthenticated requests redirect to the login page
+The auth session persists across page reloads
+Out of scope
+
+Migrating localStorage data to the backend database
+Per-user data isolation (topics remain shared in localStorage for now)
+Mobile auth
+Tasks
+
+Fix the oklab/Tailwind color error — The app crashes with "Attempting to parse an unsupported color function 'oklab'" from the Vite HMR error overlay. This is caused by Tailwind CSS v4 defaulting to oklch/oklab color space which some browser/Vite combinations cannot parse. Fix by configuring Tailwind or PostCSS to use a compatible color format (e.g. add a PostCSS plugin like @csstools/postcss-oklab-function with preserve: false, or switch the Tailwind theme to use hex/hsl colors). Confirm the overlay no longer appears after the fix.
+Backend auth setup — Follow the replit-auth skill: add auth endpoints to the OpenAPI spec and run codegen, copy the auth DB schema and push it, copy the server auth lib/middleware/routes files, wire up app.ts with the auth middleware (cors, cookieParser, authMiddleware in correct order), and mount the auth router in routes/index.ts.
+Frontend auth integration — Copy the replit-auth-web browser package into lib/, add it as a dependency to the study-scheduler artifact, update both tsconfig files with the new reference, and wrap the app's router in the auth gate: unauthenticated users see a login screen, authenticated users see the app.
+Configurable schedule start date — Replace the hardcoded start date (currently April 1) with a user-controlled date stored in localStorage. Expose a date picker input on the dashboard and/or the schedule section. The schedule generation logic and CSV export must read from this stored value so the entire schedule shifts when the user changes the date.
+Dashboard page — Build a / dashboard view (replacing or redesigning the current home page) that displays: total topic count, a breakdown by status (Not Started / In Progress / Done / Revised) with counts and a progress bar, and a per-subject card showing each subject's topic count and completion percentage. Include the schedule start date picker here. Pull data from the existing localStorage-based topic utilities. Protect all routes so unauthenticated access redirects to the login screen.
+Header / nav update — Update the shared header/navigation to show the current user's display name and a "Log out" button when authenticated.
+Relevant files
+
+artifacts/study-scheduler/vite.config.ts
+artifacts/study-scheduler/src/App.tsx
+artifacts/study-scheduler/src/lib/topics.ts
+artifacts/api-server/src/app.ts
+artifacts/api-server/src/routes/index.ts
+artifacts/api-server/src/routes/health.ts
+artifacts/api-server/src/index.ts
+lib/db/src/schema/index.ts
+lib/api-spec/openapi.yaml
