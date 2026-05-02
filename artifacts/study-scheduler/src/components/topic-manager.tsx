@@ -249,8 +249,6 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const [activePriorities, setActivePriorities] = useState<Set<Priority>>(new Set());
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkStatus, setBulkStatus] = useState<Status | "">("");
-  const [bulkPriority, setBulkPriority] = useState<Priority | "">("");
 
   const { data: allTopicsData, isLoading } = useGetAllTopics();
   const topics: Topic[] = (allTopicsData?.topics?.[storageKey] as Topic[] | undefined) ?? [];
@@ -360,20 +358,20 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const selectAll = () => setSelectedIds(new Set(filteredTopics.map(t => t.id)));
   const deselectAll = () => setSelectedIds(new Set());
 
-  const applyBulkStatus = () => {
-    if (!bulkStatus) return;
-    const updated = topics.map(t => selectedIds.has(t.id) ? { ...t, status: bulkStatus as Status } : t);
-    saveTopicsToServer(updated);
-    setSelectedIds(new Set());
-    setBulkStatus("");
+  const applyBulkStatus = (status: Status) => {
+    const updated = topics.map(t => selectedIds.has(t.id) ? { ...t, status } : t);
+    upsertTopics(
+      { storageKey, data: { topics: updated } },
+      { onSuccess: () => setSelectedIds(new Set()) },
+    );
   };
 
-  const applyBulkPriority = () => {
-    if (!bulkPriority) return;
-    const updated = topics.map(t => selectedIds.has(t.id) ? { ...t, priority: bulkPriority as Priority } : t);
-    saveTopicsToServer(updated);
-    setSelectedIds(new Set());
-    setBulkPriority("");
+  const applyBulkPriority = (priority: Priority) => {
+    const updated = topics.map(t => selectedIds.has(t.id) ? { ...t, priority } : t);
+    upsertTopics(
+      { storageKey, data: { topics: updated } },
+      { onSuccess: () => setSelectedIds(new Set()) },
+    );
   };
 
   const handleExport = () => {
@@ -622,7 +620,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-white border border-border rounded-xl shadow-xl px-4 py-3 flex items-center gap-3 flex-wrap max-w-lg w-[calc(100%-2rem)]">
           <span className="text-xs font-semibold text-foreground shrink-0">{selectedIds.size} selected</span>
 
-          <Select value={bulkStatus} onValueChange={v => setBulkStatus(v as Status)}>
+          <Select onValueChange={v => applyBulkStatus(v as Status)} disabled={isSaving}>
             <SelectTrigger className="h-7 text-xs w-36">
               <SelectValue placeholder="Set Status →" />
             </SelectTrigger>
@@ -630,9 +628,8 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
               {ALL_STATUSES.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button size="sm" className="h-7 text-xs px-2" disabled={!bulkStatus} onClick={applyBulkStatus}>Apply</Button>
 
-          <Select value={bulkPriority} onValueChange={v => setBulkPriority(v as Priority)}>
+          <Select onValueChange={v => applyBulkPriority(v as Priority)} disabled={isSaving}>
             <SelectTrigger className="h-7 text-xs w-36">
               <SelectValue placeholder="Set Priority →" />
             </SelectTrigger>
@@ -640,12 +637,11 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
               {ALL_PRIORITIES.map(p => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button size="sm" className="h-7 text-xs px-2" disabled={!bulkPriority} onClick={applyBulkPriority}>Apply</Button>
 
-          <div className="flex gap-1 ml-auto shrink-0">
-            <button onClick={selectAll} className="text-[11px] text-primary hover:underline">All</button>
+          <div className="flex gap-2 ml-auto shrink-0">
+            <button onClick={selectAll} className="text-[11px] text-primary hover:underline">Select All</button>
             <span className="text-muted-foreground text-[11px]">/</span>
-            <button onClick={deselectAll} className="text-[11px] text-primary hover:underline">None</button>
+            <button onClick={deselectAll} className="text-[11px] text-primary hover:underline">Deselect All</button>
           </div>
         </div>
       )}
