@@ -329,12 +329,14 @@ export function generateGroupCSV(
   topicsMap: Record<string, Topic[]>,
   endDate?: Date,
   spacing?: number,
+  weightByDifficulty?: boolean,
 ): string {
   const entries: {
     topic: Topic;
     subjectLabel: string;
     storageKey: string;
     priorityOrder: number;
+    difficultyOrder: number;
     groupIndex: number;
   }[] = [];
 
@@ -346,6 +348,7 @@ export function generateGroupCSV(
         subjectLabel: group.subjectLabel,
         storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
+        difficultyOrder: DIFFICULTY_ORDER[topic.difficultyLevel],
         groupIndex: gi,
       });
     });
@@ -353,11 +356,14 @@ export function generateGroupCSV(
 
   if (entries.length === 0) return "";
 
+  const useWeight = weightByDifficulty ?? getWeightByDifficulty();
+
   entries.sort((a, b) => {
     const sa = subjectScheduleOrder(a.storageKey);
     const sb = subjectScheduleOrder(b.storageKey);
     if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (useWeight && a.difficultyOrder !== b.difficultyOrder) return a.difficultyOrder - b.difficultyOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
   });

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority, type Status, type Topic,
   getScheduleStartDate, setScheduleStartDate, getScheduleEndDate, setScheduleEndDate,
-  getScheduleWindowDays, isoDate, getSpacingDays, writeStudyActivity,
+  getScheduleWindowDays, isoDate, getSpacingDays, getWeightByDifficulty, writeStudyActivity,
 } from "@/lib/topics";
 import {
   useGetAllTopics,
@@ -116,11 +116,12 @@ export default function CalendarView() {
   });
 
   const spacing = useMemo(() => getSpacingDays(), []);
+  const weightByDifficulty = useMemo(() => getWeightByDifficulty(), []);
 
   const schedule = useMemo(
-    () => computeSchedule(ALL_SUBJECT_GROUPS, topicsMap, startDate, endDate, spacing),
+    () => computeSchedule(ALL_SUBJECT_GROUPS, topicsMap, startDate, endDate, spacing, weightByDifficulty),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [startDate, endDate, allTopicsData, spacing],
+    [startDate, endDate, allTopicsData, spacing, weightByDifficulty],
   );
 
   const byDay = useMemo(() => {

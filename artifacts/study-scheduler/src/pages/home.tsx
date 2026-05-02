@@ -35,7 +35,7 @@ import {
   BookOpen, ChevronRight, ChevronDown, Download, FileSpreadsheet, CheckCircle2, Files,
   Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
   HardDriveDownload, HardDriveUpload, ShieldCheck, TriangleAlert, Settings, Flame,
-  ChevronUp, ListOrdered, X,
+  ChevronUp, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -439,14 +439,18 @@ export default function Home() {
                   <option key={d} value={d}>+{d}d</option>
                 ))}
               </select>
-              <label className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer hidden md:flex" title="Weight schedule by difficulty">
-                <input
-                  type="checkbox"
-                  checked={weightByDiff}
-                  onChange={handleWeightToggle}
-                  className="rounded border-border w-3.5 h-3.5"
-                />
-                <ListOrdered className="w-3 h-3" />
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer hidden sm:flex" title="Weight Hard topics earlier within each priority tier">
+                <span className="relative inline-flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={weightByDiff}
+                    onChange={handleWeightToggle}
+                    className="sr-only peer"
+                  />
+                  <span className="w-7 h-4 rounded-full border border-border bg-muted peer-checked:bg-primary transition-colors duration-200" />
+                  <span className="absolute left-0.5 top-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-3" />
+                </span>
+                <span className={weightByDiff ? "text-primary font-medium" : ""}>Hard first</span>
               </label>
               <ChevronDown
                 onClick={() => setDashOpen(o => !o)}
