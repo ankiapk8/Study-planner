@@ -23,6 +23,7 @@ import {
   setWeightByDifficulty,
   computeStreak,
   getLastBackupAt,
+  getStudyActivityLog,
   type SubjectGroup,
   type Topic,
 } from "@/lib/topics";
@@ -262,6 +263,7 @@ export default function Home() {
   const windowDays = getScheduleWindowDays(startDate, endDate);
 
   const streak = useMemo(() => computeStreak(), []);
+  const activityLog = useMemo(() => getStudyActivityLog(), []);
 
   const [backupDismissed, setBackupDismissed] = useState(false);
   const showBackupReminder = useMemo(() => {
@@ -590,6 +592,91 @@ export default function Home() {
                   <p className="text-[11px] text-muted-foreground">{pct(notStarted, totalTopics)}% remaining</p>
                 </div>
               </div>
+
+              {/* Activity heatmap — 8 weeks */}
+              {(() => {
+                const today = new Date();
+                // Align grid start to Monday 8 weeks back from current Monday
+                const dow = today.getDay(); // 0=Sun
+                const offsetToMonday = dow === 0 ? 6 : dow - 1;
+                const thisMonday = new Date(today);
+                thisMonday.setDate(today.getDate() - offsetToMonday);
+                const gridStart = new Date(thisMonday);
+                gridStart.setDate(thisMonday.getDate() - 7 * 7); // 7 full previous weeks
+                // 56 cells: 8 weeks × 7 days, column-major (Mon→Sun top-to-bottom, oldest week left)
+                const cells = Array.from({ length: 56 }, (_, i) => {
+                  const col = Math.floor(i / 7); // week index 0-7
+                  const row = i % 7;             // day-of-week 0=Mon
+                  const d = new Date(gridStart);
+                  d.setDate(gridStart.getDate() + col * 7 + row);
+                  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                  const isTodayCell = d.toDateString() === today.toDateString();
+                  const isFuture = d > today;
+                  return { d, key, active: !!activityLog[key], isTodayCell, isFuture };
+                });
+                const activeDays = cells.filter(c => c.active).length;
+                // Month labels: show month name at the first column of each new month
+                const monthLabels: (string | null)[] = Array.from({ length: 8 }, (_, col) => {
+                  const d = new Date(gridStart);
+                  d.setDate(gridStart.getDate() + col * 7);
+                  const prevD = col === 0 ? null : new Date(gridStart);
+                  if (prevD) prevD.setDate(gridStart.getDate() + (col - 1) * 7);
+                  const isNewMonth = col === 0 || (prevD && d.getMonth() !== prevD.getMonth());
+                  return isNewMonth ? d.toLocaleDateString("en-US", { month: "short" }) : null;
+                });
+                return (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <p className="text-xs font-medium text-foreground flex items-center gap-1">
+                        <Flame className="w-3 h-3 text-orange-500" /> 8-Week Activity
+                      </p>
+                      <span className="text-[11px] text-muted-foreground">
+                        {activeDays} active day{activeDays !== 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {/* Day-of-week labels */}
+                      <div className="flex flex-col gap-0.5 justify-around pt-5 shrink-0">
+                        {["M", "T", "W", "T", "F", "S", "S"].map((l, i) => (
+                          <span key={i} className="text-[9px] text-muted-foreground leading-none w-2 text-center">{l}</span>
+                        ))}
+                      </div>
+                      {/* 8 week columns */}
+                      <div className="flex gap-0.5 overflow-x-auto">
+                        {Array.from({ length: 8 }, (_, col) => (
+                          <div key={col} className="flex flex-col gap-0.5">
+                            <span className="text-[9px] text-muted-foreground leading-none h-4 flex items-center">
+                              {monthLabels[col] ?? ""}
+                            </span>
+                            {Array.from({ length: 7 }, (_, row) => {
+                              const cell = cells[col * 7 + row];
+                              return (
+                                <div
+                                  key={row}
+                                  title={`${cell.d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}${cell.active ? " — studied ✓" : ""}`}
+                                  className={[
+                                    "w-3 h-3 rounded-sm transition-colors",
+                                    cell.isFuture ? "bg-muted/40" :
+                                    cell.active ? "bg-green-500" :
+                                    cell.isTodayCell ? "bg-primary/20 ring-1 ring-primary/50" :
+                                    "bg-muted",
+                                  ].join(" ")}
+                                />
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 mt-1.5 justify-end">
+                      <span className="text-[9px] text-muted-foreground">No activity</span>
+                      <span className="w-3 h-3 rounded-sm bg-muted" />
+                      <span className="w-3 h-3 rounded-sm bg-green-500" />
+                      <span className="text-[9px] text-muted-foreground">Studied</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Progress bar */}
               <div>

@@ -139,6 +139,15 @@ export function computeStreak(): number {
   return 0;
 }
 
+export function getStudyActivityLog(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(STUDY_ACTIVITY_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function getLastBackupAt(): Date | null {
   try {
     const stored = localStorage.getItem(LAST_BACKUP_KEY);
