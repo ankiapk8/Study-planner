@@ -15,6 +15,7 @@ export interface Topic {
   difficultyLevel: Difficulty;
   priority: Priority;
   from: string;
+  estimatedMinutes?: number;
 }
 
 export const DEFAULT_TOPIC: Omit<Topic, "id" | "subject"> = {
@@ -28,6 +29,7 @@ export const DEFAULT_TOPIC: Omit<Topic, "id" | "subject"> = {
   difficultyLevel: "Medium",
   priority: "Medium",
   from: "",
+  estimatedMinutes: 0,
 };
 
 export function generateId(): string {
@@ -37,6 +39,9 @@ export function generateId(): string {
 const SCHEDULE_START_KEY = "schedule-start-date";
 const SCHEDULE_END_KEY = "schedule-end-date";
 const SCHEDULE_SPACING_KEY = "schedule-spacing-days";
+const WEIGHT_BY_DIFFICULTY_KEY = "weight-by-difficulty";
+const STUDY_ACTIVITY_KEY = "study-activity";
+const LAST_BACKUP_KEY = "last-backup-at";
 
 export function getScheduleStartDate(): Date {
   try {
@@ -75,6 +80,76 @@ export function getScheduleWindowDays(startDate: Date, endDate?: Date): number {
   return Math.max(Math.min(days, 365), 1);
 }
 
+export function getSpacingDays(): number {
+  try {
+    const stored = localStorage.getItem(SCHEDULE_SPACING_KEY);
+    if (stored) {
+      const n = Number(stored);
+      if (!isNaN(n) && n > 0) return n;
+    }
+  } catch {}
+  return 14;
+}
+
+export function setSpacingDays(days: number): void {
+  localStorage.setItem(SCHEDULE_SPACING_KEY, String(days));
+}
+
+export function getWeightByDifficulty(): boolean {
+  try {
+    return localStorage.getItem(WEIGHT_BY_DIFFICULTY_KEY) === "true";
+  } catch {}
+  return false;
+}
+
+export function setWeightByDifficulty(val: boolean): void {
+  localStorage.setItem(WEIGHT_BY_DIFFICULTY_KEY, val ? "true" : "false");
+}
+
+export function writeStudyActivity(date?: Date): void {
+  try {
+    const d = date ?? new Date();
+    const key = isoDate(d);
+    const raw = localStorage.getItem(STUDY_ACTIVITY_KEY);
+    const log: Record<string, boolean> = raw ? JSON.parse(raw) : {};
+    log[key] = true;
+    localStorage.setItem(STUDY_ACTIVITY_KEY, JSON.stringify(log));
+  } catch {}
+}
+
+export function computeStreak(): number {
+  try {
+    const raw = localStorage.getItem(STUDY_ACTIVITY_KEY);
+    if (!raw) return 0;
+    const log: Record<string, boolean> = JSON.parse(raw);
+    const today = new Date();
+    let streak = 0;
+    for (let i = 0; i < 366; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const key = isoDate(d);
+      if (log[key]) {
+        streak++;
+      } else if (i > 0) {
+        break;
+      }
+    }
+    return streak;
+  } catch {}
+  return 0;
+}
+
+export function getLastBackupAt(): Date | null {
+  try {
+    const stored = localStorage.getItem(LAST_BACKUP_KEY);
+    if (stored) {
+      const d = new Date(stored);
+      if (!isNaN(d.getTime())) return d;
+    }
+  } catch {}
+  return null;
+}
+
 export function formatStartDate(date: Date): string {
   return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 }
@@ -87,6 +162,7 @@ export function isoDate(date: Date): string {
 }
 
 const PRIORITY_ORDER: Record<Priority, number> = { High: 0, Medium: 1, Low: 2 };
+const DIFFICULTY_ORDER: Record<Difficulty, number> = { Hard: 0, Medium: 1, Easy: 2 };
 
 const SUBJECT_SCHEDULE_ORDER: Record<string, number> = {
   family: 0,
@@ -110,6 +186,7 @@ export const NOTION_HEADERS = [
   "Difficulty Level",
   "Priority",
   "From",
+  "Est. Minutes",
 ];
 
 function csvRow(cells: string[]): string {
@@ -119,7 +196,8 @@ function csvRow(cells: string[]): string {
 function assignDates(
   topics: Topic[],
   startDate: Date,
-  daysWindow: number
+  daysWindow: number,
+  spacing: number = 14,
 ): { topic: Topic; firstDate: Date; secondDate: Date }[] {
   const n = topics.length;
   return topics.map((topic, i) => {
@@ -132,7 +210,7 @@ function assignDates(
     firstDate.setDate(startDate.getDate() + Math.min(dayOffset, daysWindow - 1));
 
     const secondDate = new Date(firstDate);
-    secondDate.setDate(firstDate.getDate() + 14);
+    secondDate.setDate(firstDate.getDate() + spacing);
 
     return { topic, firstDate, secondDate };
   });
@@ -152,6 +230,8 @@ export function computeSchedule(
   topicsMap: Record<string, Topic[]>,
   startDate?: Date,
   endDate?: Date,
+  spacing?: number,
+  weightByDifficulty?: boolean,
 ): ScheduledItem[] {
   const allEntries: {
     topic: Topic;
@@ -159,6 +239,7 @@ export function computeSchedule(
     parentLabel: string;
     storageKey: string;
     priorityOrder: number;
+    difficultyOrder: number;
     groupIndex: number;
   }[] = [];
 
@@ -170,6 +251,7 @@ export function computeSchedule(
         parentLabel: group.parentLabel,
         storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
+        difficultyOrder: DIFFICULTY_ORDER[topic.difficultyLevel],
         groupIndex: gi,
       });
     });
@@ -177,18 +259,22 @@ export function computeSchedule(
 
   if (allEntries.length === 0) return [];
 
+  const useWeight = weightByDifficulty ?? getWeightByDifficulty();
+
   allEntries.sort((a, b) => {
     const sa = subjectScheduleOrder(a.storageKey);
     const sb = subjectScheduleOrder(b.storageKey);
     if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (useWeight && a.difficultyOrder !== b.difficultyOrder) return a.difficultyOrder - b.difficultyOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
   });
 
   const start = startDate ?? getScheduleStartDate();
   const end = endDate ?? getScheduleEndDate(start);
-  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start, end));
+  const sp = spacing ?? getSpacingDays();
+  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start, end), sp);
   return scheduled.map(({ topic, firstDate, secondDate }, i) => ({
     topic,
     subjectLabel: allEntries[i].subjectLabel,
@@ -199,13 +285,14 @@ export function computeSchedule(
   }));
 }
 
-export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parentLabel: string, endDate?: Date): string {
+export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parentLabel: string, endDate?: Date, spacing?: number): string {
   if (topics.length === 0) return "";
 
   const sorted = [...topics].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   const s = getScheduleStartDate();
   const e = endDate ?? getScheduleEndDate(s);
-  const scheduled = assignDates(sorted, s, getScheduleWindowDays(s, e));
+  const sp = spacing ?? getSpacingDays();
+  const scheduled = assignDates(sorted, s, getScheduleWindowDays(s, e), sp);
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }) =>
     csvRow([
@@ -223,6 +310,7 @@ export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parent
       topic.difficultyLevel,
       topic.priority,
       topic.from,
+      String(topic.estimatedMinutes ?? 0),
     ])
   );
 
@@ -240,6 +328,7 @@ export function generateGroupCSV(
   parentLabel: string,
   topicsMap: Record<string, Topic[]>,
   endDate?: Date,
+  spacing?: number,
 ): string {
   const entries: {
     topic: Topic;
@@ -275,7 +364,8 @@ export function generateGroupCSV(
 
   const s = getScheduleStartDate();
   const e = endDate ?? getScheduleEndDate(s);
-  const scheduled = assignDates(entries.map(e => e.topic), s, getScheduleWindowDays(s, e));
+  const sp = spacing ?? getSpacingDays();
+  const scheduled = assignDates(entries.map(e => e.topic), s, getScheduleWindowDays(s, e), sp);
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
     const entry = entries[i];
@@ -294,6 +384,7 @@ export function generateGroupCSV(
       topic.difficultyLevel,
       topic.priority,
       topic.from,
+      String(topic.estimatedMinutes ?? 0),
     ]);
   });
 
@@ -304,6 +395,8 @@ export function generateAllSubjectsCSV(
   groups: SubjectGroup[],
   topicsMap: Record<string, Topic[]>,
   endDate?: Date,
+  spacing?: number,
+  weightByDifficulty?: boolean,
 ): string {
   const start = getScheduleStartDate();
 
@@ -313,6 +406,7 @@ export function generateAllSubjectsCSV(
     parentLabel: string;
     storageKey: string;
     priorityOrder: number;
+    difficultyOrder: number;
     groupIndex: number;
   }[] = [];
 
@@ -325,6 +419,7 @@ export function generateAllSubjectsCSV(
         parentLabel: group.parentLabel,
         storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
+        difficultyOrder: DIFFICULTY_ORDER[topic.difficultyLevel],
         groupIndex: gi,
       });
     });
@@ -332,20 +427,25 @@ export function generateAllSubjectsCSV(
 
   if (allEntries.length === 0) return "";
 
+  const useWeight = weightByDifficulty ?? getWeightByDifficulty();
+
   allEntries.sort((a, b) => {
     const sa = subjectScheduleOrder(a.storageKey);
     const sb = subjectScheduleOrder(b.storageKey);
     if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (useWeight && a.difficultyOrder !== b.difficultyOrder) return a.difficultyOrder - b.difficultyOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
   });
 
   const end = endDate ?? getScheduleEndDate(start);
+  const sp = spacing ?? getSpacingDays();
   const scheduled = assignDates(
     allEntries.map(e => e.topic),
     start,
     getScheduleWindowDays(start, end),
+    sp,
   );
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
@@ -365,6 +465,7 @@ export function generateAllSubjectsCSV(
       topic.difficultyLevel,
       topic.priority,
       topic.from,
+      String(topic.estimatedMinutes ?? 0),
     ]);
   });
 
@@ -382,6 +483,8 @@ export function generateSeparatedCSVs(
   groups: SubjectGroup[],
   topicsMap: Record<string, Topic[]>,
   endDate?: Date,
+  spacing?: number,
+  weightByDifficulty?: boolean,
 ): SeparatedCSV[] {
   const start = getScheduleStartDate();
 
@@ -391,6 +494,7 @@ export function generateSeparatedCSVs(
     parentLabel: string;
     storageKey: string;
     priorityOrder: number;
+    difficultyOrder: number;
     groupIndex: number;
   }[] = [];
 
@@ -403,6 +507,7 @@ export function generateSeparatedCSVs(
         parentLabel: group.parentLabel,
         storageKey: group.storageKey,
         priorityOrder: PRIORITY_ORDER[topic.priority],
+        difficultyOrder: DIFFICULTY_ORDER[topic.difficultyLevel],
         groupIndex: gi,
       });
     });
@@ -410,17 +515,21 @@ export function generateSeparatedCSVs(
 
   if (allEntries.length === 0) return [];
 
+  const useWeight = weightByDifficulty ?? getWeightByDifficulty();
+
   allEntries.sort((a, b) => {
     const sa = subjectScheduleOrder(a.storageKey);
     const sb = subjectScheduleOrder(b.storageKey);
     if (sa !== sb) return sa - sb;
     if (a.priorityOrder !== b.priorityOrder) return a.priorityOrder - b.priorityOrder;
+    if (useWeight && a.difficultyOrder !== b.difficultyOrder) return a.difficultyOrder - b.difficultyOrder;
     if (a.groupIndex !== b.groupIndex) return a.groupIndex - b.groupIndex;
     return a.topic.name.localeCompare(b.topic.name);
   });
 
   const end = endDate ?? getScheduleEndDate(start);
-  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start, end));
+  const sp = spacing ?? getSpacingDays();
+  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start, end), sp);
 
   const byKey = new Map<string, { topic: Topic; subjectLabel: string; parentLabel: string; firstDate: Date; secondDate: Date }[]>();
 
@@ -453,6 +562,7 @@ export function generateSeparatedCSVs(
         topic.difficultyLevel,
         topic.priority,
         topic.from,
+        String(topic.estimatedMinutes ?? 0),
       ])
     );
 
@@ -544,6 +654,9 @@ export function exportBackup(
   a.download = `study-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  } catch {}
 }
 
 export function importBackup(json: string): { ok: boolean; message: string; data?: BackupData } {

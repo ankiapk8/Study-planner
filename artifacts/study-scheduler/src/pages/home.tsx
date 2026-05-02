@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,12 @@ import {
   setScheduleEndDate,
   getScheduleWindowDays,
   isoDate,
+  getSpacingDays,
+  setSpacingDays,
+  getWeightByDifficulty,
+  setWeightByDifficulty,
+  computeStreak,
+  getLastBackupAt,
   type SubjectGroup,
   type Topic,
 } from "@/lib/topics";
@@ -28,7 +34,8 @@ import {
 import {
   BookOpen, ChevronRight, ChevronDown, Download, FileSpreadsheet, CheckCircle2, Files,
   Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
-  HardDriveDownload, HardDriveUpload, ShieldCheck, TriangleAlert,
+  HardDriveDownload, HardDriveUpload, ShieldCheck, TriangleAlert, Settings, Flame,
+  ChevronUp, ListOrdered, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -114,6 +121,15 @@ function pct(a: number, b: number) {
   return b === 0 ? 0 : Math.round((a / b) * 100);
 }
 
+function fmtMins(mins: number): string {
+  if (mins <= 0) return "0m";
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ""}` : `${m}m`;
+}
+
+const SPACING_OPTIONS = [7, 10, 14, 21, 30];
+
 export default function Home() {
   const [, setLocation] = useLocation();
   const [exportAllState, setExportAllState] = useState<ExportMode>("idle");
@@ -156,7 +172,9 @@ export default function Home() {
     const dn = topics.filter(t => t.status === "Done").length;
     const rv = topics.filter(t => t.status === "Revised").length;
     const comp = dn + rv;
-    return { ...s, count, notStarted: ns, inProgress: ip, done: dn, revised: rv, completed: comp };
+    const remainingMins = topics.filter(t => t.status === "Not Started" || t.status === "In Progress")
+      .reduce((sum, t) => sum + (t.estimatedMinutes ?? 0), 0);
+    return { ...s, count, notStarted: ns, inProgress: ip, done: dn, revised: rv, completed: comp, remainingMins };
   }), [topicsMap]);
 
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
@@ -164,10 +182,26 @@ export default function Home() {
     const s = getScheduleStartDate();
     return getScheduleEndDate(s);
   });
+  const [spacing, setSpacingState] = useState<number>(() => getSpacingDays());
+  const [weightByDiff, setWeightByDiffState] = useState<boolean>(() => getWeightByDifficulty());
   const [calendarKey, setCalendarKey] = useState(0);
+
   const startLabel = startDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const windowDays = getScheduleWindowDays(startDate, endDate);
+
+  const streak = useMemo(() => computeStreak(), []);
+
+  const [backupDismissed, setBackupDismissed] = useState(false);
+  const showBackupReminder = useMemo(() => {
+    if (backupDismissed || totalTopics === 0) return false;
+    const last = getLastBackupAt();
+    if (!last) return false;
+    const daysSince = (Date.now() - last.getTime()) / (1000 * 60 * 60 * 24);
+    return daysSince > 7;
+  }, [backupDismissed, totalTopics]);
+
+  const [notionGuideOpen, setNotionGuideOpen] = useState(false);
 
   const handleStartDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.value) return;
@@ -193,8 +227,21 @@ export default function Home() {
     setCalendarKey(k => k + 1);
   }, [startDate]);
 
+  const handleSpacingChange = useCallback((val: string) => {
+    const n = Number(val);
+    setSpacingDays(n);
+    setSpacingState(n);
+    setCalendarKey(k => k + 1);
+  }, []);
+
+  const handleWeightToggle = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setWeightByDifficulty(e.target.checked);
+    setWeightByDiffState(e.target.checked);
+    setCalendarKey(k => k + 1);
+  }, []);
+
   const handleExportAll = () => {
-    const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS, topicsMap, endDate);
+    const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS, topicsMap, endDate, spacing, weightByDiff);
     if (!csv) return;
     downloadCSV(csv, `final-year-revision-schedule.csv`);
     setExportAllState("done");
@@ -202,7 +249,7 @@ export default function Home() {
   };
 
   const handleExportSeparated = async () => {
-    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS, topicsMap, endDate);
+    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS, topicsMap, endDate, spacing, weightByDiff);
     if (files.length === 0) return;
     setExportSepState("downloading");
     setDownloadProgress(files.map(f => f.parentLabel));
@@ -260,6 +307,7 @@ export default function Home() {
 
       if (result.data.scheduleSpacingDays != null) {
         localStorage.setItem("schedule-spacing-days", String(result.data.scheduleSpacingDays));
+        setSpacingState(result.data.scheduleSpacingDays);
       }
 
       if (result.data.scheduleStartDate) {
@@ -278,9 +326,35 @@ export default function Home() {
     }
   };
 
+  const displayName = (() => {
+    try { return localStorage.getItem("settings-display-name") || null; } catch { return null; }
+  })();
+
+  const userName = displayName ??
+    (user?.firstName ? `${user.firstName}${user.lastName ? " " + user.lastName : ""}` : user?.email ?? "Student");
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-4">
       <div className="max-w-3xl mx-auto px-4 py-10">
+
+        {/* Backup reminder banner */}
+        {showBackupReminder && (
+          <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-center gap-3">
+            <TriangleAlert className="w-4 h-4 text-amber-600 shrink-0" />
+            <p className="text-sm text-amber-800 flex-1">
+              It's been over a week since your last backup. Download one to keep your data safe.
+            </p>
+            <button
+              onClick={() => { exportBackup(ALL_SUBJECT_GROUPS, topicsMap); }}
+              className="text-xs font-semibold text-amber-700 border border-amber-400 rounded-md px-2.5 py-1 hover:bg-amber-100 transition-colors shrink-0"
+            >
+              Download Now
+            </button>
+            <button onClick={() => setBackupDismissed(true)} className="text-amber-500 hover:text-amber-700 transition-colors shrink-0">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* User bar */}
         {user && (
@@ -294,15 +368,19 @@ export default function Home() {
                 </div>
               )}
               <div>
-                <p className="text-sm font-medium text-foreground leading-none">
-                  {user.firstName ? `${user.firstName}${user.lastName ? " " + user.lastName : ""}` : user.email ?? "Student"}
-                </p>
+                <p className="text-sm font-medium text-foreground leading-none">{userName}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Final Year Medicine</p>
               </div>
             </div>
-            <Button size="sm" variant="ghost" onClick={logout} className="gap-1.5 text-xs text-muted-foreground">
-              <LogOut className="w-3.5 h-3.5" /> Sign Out
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button size="sm" variant="ghost" onClick={() => setLocation("/settings")} className="gap-1.5 text-xs text-muted-foreground">
+                <Settings className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Settings</span>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={logout} className="gap-1.5 text-xs text-muted-foreground">
+                <LogOut className="w-3.5 h-3.5" /> Sign Out
+              </Button>
+            </div>
           </div>
         )}
 
@@ -327,8 +405,13 @@ export default function Home() {
             >
               <BarChart3 className="w-4 h-4 text-primary shrink-0" />
               <h2 className="font-semibold text-sm text-foreground">Dashboard</h2>
+              {streak > 0 && (
+                <span className="flex items-center gap-0.5 text-xs font-semibold text-orange-600 bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5 shrink-0">
+                  <Flame className="w-3 h-3" /> {streak} day{streak !== 1 ? "s" : ""}
+                </span>
+              )}
             </button>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
               <label htmlFor="start-date-picker" className="text-xs text-muted-foreground hidden sm:block">Start:</label>
               <input
                 id="start-date-picker"
@@ -346,6 +429,25 @@ export default function Home() {
                 onChange={handleEndDateChange}
                 className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
               />
+              <select
+                value={spacing}
+                onChange={e => handleSpacingChange(e.target.value)}
+                title="Second study gap"
+                className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer hidden sm:block"
+              >
+                {SPACING_OPTIONS.map(d => (
+                  <option key={d} value={d}>+{d}d</option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer hidden md:flex" title="Weight schedule by difficulty">
+                <input
+                  type="checkbox"
+                  checked={weightByDiff}
+                  onChange={handleWeightToggle}
+                  className="rounded border-border w-3.5 h-3.5"
+                />
+                <ListOrdered className="w-3 h-3" />
+              </label>
               <ChevronDown
                 onClick={() => setDashOpen(o => !o)}
                 className={`w-4 h-4 text-muted-foreground transition-transform duration-300 cursor-pointer ${dashOpen ? "rotate-180" : ""}`}
@@ -482,6 +584,9 @@ export default function Home() {
                           <span className="text-sm">{s.icon}</span>
                           <span className="text-xs font-medium text-foreground">{s.label}</span>
                           <span className="text-[11px] text-muted-foreground">({s.count})</span>
+                          {s.remainingMins > 0 && (
+                            <span className="text-[11px] text-violet-600 font-medium">· {fmtMins(s.remainingMins)} left</span>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -561,7 +666,8 @@ export default function Home() {
           <div className="p-5 space-y-4">
           <p className="text-xs text-muted-foreground">
             Dates calculated from <strong>all topics combined</strong> — one shared calendar starting {startLabel},
-            sorted by priority (High first). Second Study = First + 14 days.
+            sorted by priority (High first). Second Study = First + {spacing} days.
+            {weightByDiff && " Hard topics scheduled before easier ones within same priority."}
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -614,11 +720,40 @@ export default function Home() {
           <div className="border-t border-border pt-3">
             <p className="text-xs text-muted-foreground mb-1.5 font-medium">CSV columns (Notion-ready):</p>
             <div className="flex flex-wrap gap-1">
-              {["Name","Subject","Parent Subject","Files and Media","Video Link","University Lecturer","Amboss","First Study Date","Second Study Date","Notes","Status","Difficulty Level","Priority","From"].map(col => (
+              {["Name","Subject","Parent Subject","Files and Media","Video Link","University Lecturer","Amboss","First Study Date","Second Study Date","Notes","Status","Difficulty Level","Priority","From","Est. Minutes"].map(col => (
                 <span key={col} className="text-xs bg-muted border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
               ))}
             </div>
           </div>
+
+          {/* Notion import guide */}
+          <div className="border-t border-border pt-3">
+            <button
+              onClick={() => setNotionGuideOpen(o => !o)}
+              className="flex items-center gap-2 text-sm font-medium text-foreground hover:opacity-70 transition-opacity w-full text-left"
+            >
+              <span>📋 How to import into Notion</span>
+              {notionGuideOpen ? <ChevronUp className="w-4 h-4 ml-auto" /> : <ChevronDown className="w-4 h-4 ml-auto" />}
+            </button>
+            <div style={{ gridTemplateRows: notionGuideOpen ? "1fr" : "0fr" }} className="grid transition-[grid-template-rows] duration-300 ease-in-out">
+              <div className="overflow-hidden">
+                <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground list-none">
+                  {[
+                    { n: 1, icon: "📥", text: "Download the CSV using one of the buttons above." },
+                    { n: 2, icon: "🗂️", text: "Open Notion and navigate to the database page where you want to add the data." },
+                    { n: 3, icon: "⚙️", text: 'Click the "…" menu (top right of the database) → Import → CSV.' },
+                    { n: 4, icon: "✅", text: "Select the downloaded CSV file. Notion will map columns automatically — check that Name, Status, and dates are correct, then confirm." },
+                  ].map(step => (
+                    <li key={step.n} className="flex items-start gap-2.5">
+                      <span className="w-5 h-5 rounded-full bg-primary/10 text-primary text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">{step.n}</span>
+                      <span>{step.icon} {step.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+
           </div>
             </div>
           </div>

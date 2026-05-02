@@ -6,11 +6,14 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { useLocalStorageMigration } from "@/hooks/use-localStorage-migration";
 import AuthGate from "@/components/auth-gate";
 import WelcomeModal from "@/components/welcome-modal";
+import SessionExpiryHandler from "@/components/session-expiry-handler";
+import MobileBottomNav from "@/components/mobile-bottom-nav";
 import Home from "@/pages/home";
 import SubMedicine from "@/pages/sub-medicine";
 import SubSurgery from "@/pages/sub-surgery";
 import Gynecology from "@/pages/gynecology";
 import TopicPage from "@/pages/topic-page";
+import Settings from "@/pages/settings";
 
 const queryClient = new QueryClient();
 
@@ -18,6 +21,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/settings" component={Settings} />
       <Route path="/sub-medicine" component={SubMedicine} />
       <Route path="/sub-surgery" component={SubSurgery} />
       <Route path="/sub-medicine/dermatology">
@@ -72,8 +76,12 @@ function AppContent() {
   useLocalStorageMigration(!!user);
   return (
     <>
+      <SessionExpiryHandler />
       {user && <WelcomeModal user={user} />}
-      <Router />
+      <div className="pb-14 sm:pb-0">
+        <Router />
+      </div>
+      <MobileBottomNav />
     </>
   );
 }

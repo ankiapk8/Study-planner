@@ -1,6 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { PlusCircle, Trash2, Download, Edit2, Check, FileText, Calendar, AlertCircle, Loader2 } from "lucide-react";
+import { PlusCircle, Trash2, Download, Edit2, Check, FileText, Calendar, AlertCircle, Loader2, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,8 @@ import {
 
 const STATUS_CYCLE: Status[] = ["Not Started", "In Progress", "Done", "Revised"];
 const PRIORITY_CYCLE: Priority[] = ["High", "Medium", "Low"];
+const ALL_STATUSES: Status[] = ["Not Started", "In Progress", "Done", "Revised"];
+const ALL_PRIORITIES: Priority[] = ["High", "Medium", "Low"];
 
 function cycleStatus(current: Status): Status {
   const idx = STATUS_CYCLE.indexOf(current);
@@ -48,7 +50,7 @@ function TopicForm({ initial, subject, onSave, onClose }: TopicFormProps) {
     ...initial,
   });
 
-  const update = (field: keyof typeof form, value: string) => {
+  const update = (field: keyof typeof form, value: string | number) => {
     setForm(prev => ({ ...prev, [field]: value }));
   };
 
@@ -115,16 +117,30 @@ function TopicForm({ initial, subject, onSave, onClose }: TopicFormProps) {
             </Select>
           </div>
           <div>
-            <Label htmlFor="tf-lecturer">University Lecturer</Label>
+            <Label htmlFor="tf-est-mins">Est. Study Time (mins)</Label>
             <Input
-              id="tf-lecturer"
-              data-testid="input-lecturer"
-              placeholder="Dr. Smith"
-              value={form.universityLecturer}
-              onChange={e => update("universityLecturer", e.target.value)}
+              id="tf-est-mins"
+              type="number"
+              min={0}
+              max={300}
+              placeholder="0"
+              value={form.estimatedMinutes ?? 0}
+              onChange={e => update("estimatedMinutes", Math.max(0, Math.min(300, Number(e.target.value) || 0)))}
               className="mt-1"
             />
           </div>
+        </div>
+
+        <div>
+          <Label htmlFor="tf-lecturer">University Lecturer</Label>
+          <Input
+            id="tf-lecturer"
+            data-testid="input-lecturer"
+            placeholder="Dr. Smith"
+            value={form.universityLecturer}
+            onChange={e => update("universityLecturer", e.target.value)}
+            className="mt-1"
+          />
         </div>
 
         <div>
@@ -217,6 +233,14 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
 
+  const [searchText, setSearchText] = useState("");
+  const [activeStatuses, setActiveStatuses] = useState<Set<Status>>(new Set());
+  const [activePriorities, setActivePriorities] = useState<Set<Priority>>(new Set());
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState<Status | "">("");
+  const [bulkPriority, setBulkPriority] = useState<Priority | "">("");
+
   const { data: allTopicsData, isLoading } = useGetAllTopics();
   const topics: Topic[] = (allTopicsData?.topics?.[storageKey] as Topic[] | undefined) ?? [];
 
@@ -227,6 +251,39 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
       },
     },
   });
+
+  const filteredTopics = useMemo(() => {
+    return topics.filter(t => {
+      const matchesSearch = searchText === "" || t.name.toLowerCase().includes(searchText.toLowerCase());
+      const matchesStatus = activeStatuses.size === 0 || activeStatuses.has(t.status);
+      const matchesPriority = activePriorities.size === 0 || activePriorities.has(t.priority);
+      return matchesSearch && matchesStatus && matchesPriority;
+    });
+  }, [topics, searchText, activeStatuses, activePriorities]);
+
+  const hasActiveFilters = searchText !== "" || activeStatuses.size > 0 || activePriorities.size > 0;
+
+  const toggleStatus = (s: Status) => {
+    setActiveStatuses(prev => {
+      const next = new Set(prev);
+      if (next.has(s)) next.delete(s); else next.add(s);
+      return next;
+    });
+  };
+
+  const togglePriority = (p: Priority) => {
+    setActivePriorities(prev => {
+      const next = new Set(prev);
+      if (next.has(p)) next.delete(p); else next.add(p);
+      return next;
+    });
+  };
+
+  const clearFilters = () => {
+    setSearchText("");
+    setActiveStatuses(new Set());
+    setActivePriorities(new Set());
+  };
 
   const saveTopicsToServer = useCallback((updated: Topic[]) => {
     upsertTopics({ storageKey, data: { topics: updated } });
@@ -268,6 +325,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const deleteTopic = (id: string) => {
     const updated = topics.filter(t => t.id !== id);
     saveTopicsToServer(updated);
+    setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n; });
   };
 
   const cycleTopicStatus = (topic: Topic) => {
@@ -278,6 +336,33 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const cycleTopicPriority = (topic: Topic) => {
     const updated = topics.map(t => t.id === topic.id ? { ...t, priority: cyclePriority(t.priority) } : t);
     saveTopicsForRow(updated, topic.id);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const selectAll = () => setSelectedIds(new Set(filteredTopics.map(t => t.id)));
+  const deselectAll = () => setSelectedIds(new Set());
+
+  const applyBulkStatus = () => {
+    if (!bulkStatus) return;
+    const updated = topics.map(t => selectedIds.has(t.id) ? { ...t, status: bulkStatus as Status } : t);
+    saveTopicsToServer(updated);
+    setSelectedIds(new Set());
+    setBulkStatus("");
+  };
+
+  const applyBulkPriority = () => {
+    if (!bulkPriority) return;
+    const updated = topics.map(t => selectedIds.has(t.id) ? { ...t, priority: bulkPriority as Priority } : t);
+    saveTopicsToServer(updated);
+    setSelectedIds(new Set());
+    setBulkPriority("");
   };
 
   const handleExport = () => {
@@ -298,6 +383,11 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
 
   const notStarted = topics.filter(t => t.status === "Not Started").length;
   const highPriority = topics.filter(t => t.priority === "High").length;
+
+  const totalEstMins = topics.filter(t => t.status === "Not Started" || t.status === "In Progress")
+    .reduce((sum, t) => sum + (t.estimatedMinutes ?? 0), 0);
+  const estHours = Math.floor(totalEstMins / 60);
+  const estMins = totalEstMins % 60;
 
   if (isLoading) {
     return (
@@ -325,7 +415,14 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
         </div>
       </div>
 
-      <div className="flex items-center gap-3 mb-4">
+      {totalEstMins > 0 && (
+        <div className="mb-4 rounded-lg border border-violet-200 bg-violet-50 px-4 py-2.5 flex items-center gap-2 text-sm text-violet-700">
+          <span className="font-semibold">⏱ Time remaining:</span>
+          <span>{estHours > 0 ? `${estHours}h ` : ""}{estMins}m across {topics.filter(t => t.status === "Not Started" || t.status === "In Progress").length} topics</span>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 mb-4 flex-wrap">
         <Button onClick={() => { setEditingTopic(null); setDialogOpen(true); }} data-testid="button-add-topic" disabled={isSaving}>
           <PlusCircle className="w-4 h-4 mr-2" />
           Add Topic
@@ -347,13 +444,74 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
         )}
       </div>
 
+      {/* Search & filter */}
+      {topics.length > 0 && (
+        <div className="mb-4 space-y-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search topics…"
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+              className="pl-8 text-sm h-9"
+            />
+            {searchText && (
+              <button onClick={() => setSearchText("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex gap-1.5 flex-wrap items-center">
+            <span className="text-[11px] text-muted-foreground font-medium">Status:</span>
+            {ALL_STATUSES.map(s => (
+              <button
+                key={s}
+                onClick={() => toggleStatus(s)}
+                className={`text-[11px] px-2 py-0.5 rounded-full border font-medium transition-colors ${
+                  activeStatuses.has(s)
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+            <span className="text-[11px] text-muted-foreground font-medium ml-1">Priority:</span>
+            {ALL_PRIORITIES.map(p => (
+              <button
+                key={p}
+                onClick={() => togglePriority(p)}
+                className={`text-[11px] px-2 py-0.5 rounded-full border font-medium transition-colors ${
+                  activePriorities.has(p)
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+            {hasActiveFilters && (
+              <button onClick={clearFilters} className="text-[11px] text-primary hover:underline ml-1">
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          {hasActiveFilters && (
+            <p className="text-[11px] text-muted-foreground">
+              Showing {filteredTopics.length} of {topics.length} topics
+            </p>
+          )}
+        </div>
+      )}
+
       {topics.length > 0 && (
         <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 flex items-start gap-2 text-sm text-blue-700">
           <Calendar className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
             <strong>{topics.length}</strong> topics spread across <strong>{scheduleStartStr} – {scheduleEndStr}</strong>.
             Dates in <strong>YYYY-MM-DD</strong> format (Notion-ready). Sorted High → Medium → Low priority.
-            Revision date = +14 days.
           </span>
         </div>
       )}
@@ -365,55 +523,76 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
             <p className="font-medium">No topics yet</p>
             <p className="text-sm text-center max-w-xs">Click "Add Topic" to add your first topic for {subjectLabel}.</p>
           </div>
+        ) : filteredTopics.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-2">
+            <Search className="w-8 h-8 opacity-25" />
+            <p className="text-sm font-medium">No topics match your filters</p>
+            <button onClick={clearFilters} className="text-xs text-primary hover:underline">Clear filters</button>
+          </div>
         ) : (
           <div className="divide-y">
-            {topics.map(topic => (
+            {filteredTopics.map(topic => (
               <div
                 key={topic.id}
-                className="flex items-start justify-between px-5 py-3 hover:bg-muted/30 transition-colors"
+                className="flex items-start justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
                 data-testid={`row-topic-${topic.id}`}
               >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-sm text-foreground">{topic.name}</span>
-                    <button
-                      type="button"
-                      title="Click to cycle status"
-                      onClick={() => cycleTopicStatus(topic)}
-                      disabled={savingIds.has(topic.id)}
-                      className={`text-xs px-2 py-0.5 rounded-full font-medium cursor-pointer hover:opacity-75 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${STATUS_COLORS[topic.status]}`}
-                      data-testid={`pill-status-${topic.id}`}
-                    >
-                      {topic.status}
-                    </button>
-                    <button
-                      type="button"
-                      title="Click to cycle priority"
-                      onClick={() => cycleTopicPriority(topic)}
-                      disabled={savingIds.has(topic.id)}
-                      className={`text-xs px-2 py-0.5 rounded-full font-medium cursor-pointer hover:opacity-75 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${PRIORITY_COLORS[topic.priority]}`}
-                      data-testid={`pill-priority-${topic.id}`}
-                    >
-                      {topic.priority}
-                    </button>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${DIFFICULTY_COLORS[topic.difficultyLevel]}`}>{topic.difficultyLevel}</span>
-                    {savingIds.has(topic.id) && (
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        Saving…
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
-                    {topic.universityLecturer && <span>{topic.universityLecturer}</span>}
-                    {topic.from && <span>From: {topic.from}</span>}
-                    {topic.filesAndMedia && <a href={topic.filesAndMedia} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Files</a>}
-                    {topic.videoLink && <a href={topic.videoLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Video</a>}
-                    {topic.amboss && <a href={topic.amboss} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Amboss</a>}
-                    {topic.notes && <span className="truncate max-w-[160px]">Note: {topic.notes}</span>}
+                <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(topic.id)}
+                    onChange={() => toggleSelect(topic.id)}
+                    className="mt-1 rounded border-border shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium text-sm text-foreground">{topic.name}</span>
+                      <button
+                        type="button"
+                        title="Click to cycle status"
+                        onClick={() => cycleTopicStatus(topic)}
+                        disabled={savingIds.has(topic.id)}
+                        className={`text-xs px-2 py-0.5 rounded-full font-medium cursor-pointer hover:opacity-75 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${STATUS_COLORS[topic.status]}`}
+                        data-testid={`pill-status-${topic.id}`}
+                      >
+                        {topic.status}
+                      </button>
+                      <button
+                        type="button"
+                        title="Click to cycle priority"
+                        onClick={() => cycleTopicPriority(topic)}
+                        disabled={savingIds.has(topic.id)}
+                        className={`text-xs px-2 py-0.5 rounded-full font-medium cursor-pointer hover:opacity-75 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${PRIORITY_COLORS[topic.priority]}`}
+                        data-testid={`pill-priority-${topic.id}`}
+                      >
+                        {topic.priority}
+                      </button>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${DIFFICULTY_COLORS[topic.difficultyLevel]}`}>{topic.difficultyLevel}</span>
+                      {(topic.estimatedMinutes ?? 0) > 0 && (
+                        <span className="text-xs text-muted-foreground">
+                          {Math.floor((topic.estimatedMinutes ?? 0) / 60) > 0
+                            ? `${Math.floor((topic.estimatedMinutes ?? 0) / 60)}h${(topic.estimatedMinutes ?? 0) % 60 > 0 ? ` ${(topic.estimatedMinutes ?? 0) % 60}m` : ""}`
+                            : `${topic.estimatedMinutes}m`}
+                        </span>
+                      )}
+                      {savingIds.has(topic.id) && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Saving…
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
+                      {topic.universityLecturer && <span>{topic.universityLecturer}</span>}
+                      {topic.from && <span>From: {topic.from}</span>}
+                      {topic.filesAndMedia && <a href={topic.filesAndMedia} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Files</a>}
+                      {topic.videoLink && <a href={topic.videoLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Video</a>}
+                      {topic.amboss && <a href={topic.amboss} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={e => e.stopPropagation()}>Amboss</a>}
+                      {topic.notes && <span className="truncate max-w-[160px]">Note: {topic.notes}</span>}
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 ml-3 shrink-0">
+                <div className="flex items-center gap-1 ml-2 shrink-0">
                   <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-primary" onClick={() => { setEditingTopic(topic); setDialogOpen(true); }} data-testid={`button-edit-${topic.id}`}>
                     <Edit2 className="w-3.5 h-3.5" />
                   </Button>
@@ -427,6 +606,39 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
         )}
       </div>
 
+      {/* Bulk action bar */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-white border border-border rounded-xl shadow-xl px-4 py-3 flex items-center gap-3 flex-wrap max-w-lg w-[calc(100%-2rem)]">
+          <span className="text-xs font-semibold text-foreground shrink-0">{selectedIds.size} selected</span>
+
+          <Select value={bulkStatus} onValueChange={v => setBulkStatus(v as Status)}>
+            <SelectTrigger className="h-7 text-xs w-36">
+              <SelectValue placeholder="Set Status →" />
+            </SelectTrigger>
+            <SelectContent>
+              {ALL_STATUSES.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button size="sm" className="h-7 text-xs px-2" disabled={!bulkStatus} onClick={applyBulkStatus}>Apply</Button>
+
+          <Select value={bulkPriority} onValueChange={v => setBulkPriority(v as Priority)}>
+            <SelectTrigger className="h-7 text-xs w-36">
+              <SelectValue placeholder="Set Priority →" />
+            </SelectTrigger>
+            <SelectContent>
+              {ALL_PRIORITIES.map(p => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button size="sm" className="h-7 text-xs px-2" disabled={!bulkPriority} onClick={applyBulkPriority}>Apply</Button>
+
+          <div className="flex gap-1 ml-auto shrink-0">
+            <button onClick={selectAll} className="text-[11px] text-primary hover:underline">All</button>
+            <span className="text-muted-foreground text-[11px]">/</span>
+            <button onClick={deselectAll} className="text-[11px] text-primary hover:underline">None</button>
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 rounded-lg border bg-card p-3 shadow-sm">
         <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-2">
           <AlertCircle className="w-3.5 h-3.5" />
@@ -434,7 +646,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
         </p>
         <div className="flex flex-wrap gap-1">
           {NOTION_HEADERS.map(col => (
-            <span key={col} className="text-xs bg-muted px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
+            <span key={col} className="text-xs bg-muted border px-1.5 py-0.5 rounded text-muted-foreground">{col}</span>
           ))}
         </div>
       </div>
