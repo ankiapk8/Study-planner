@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority, type Status, type Topic,
-  getScheduleStartDate, setScheduleStartDate, getScheduleWindowDays, isoDate,
+  getScheduleStartDate, setScheduleStartDate, getScheduleEndDate, setScheduleEndDate,
+  getScheduleWindowDays, isoDate,
 } from "@/lib/topics";
 import {
   useGetAllTopics,
@@ -69,6 +70,10 @@ function ensureUrl(raw: string): string {
 export default function CalendarView() {
   const queryClient = useQueryClient();
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
+  const [endDate, setEndDateState] = useState<Date>(() => {
+    const s = getScheduleStartDate();
+    return getScheduleEndDate(s);
+  });
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -90,9 +95,9 @@ export default function CalendarView() {
   });
 
   const schedule = useMemo(
-    () => computeSchedule(ALL_SUBJECT_GROUPS, topicsMap, startDate),
+    () => computeSchedule(ALL_SUBJECT_GROUPS, topicsMap, startDate, endDate),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [startDate, allTopicsData],
+    [startDate, endDate, allTopicsData],
   );
 
   const byDay = useMemo(() => {
@@ -111,6 +116,21 @@ export default function CalendarView() {
     const newDate = new Date(y, m - 1, d);
     setScheduleStartDate(newDate);
     setStartDateState(newDate);
+    if (newDate > endDate) {
+      const newEnd = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
+      setScheduleEndDate(newEnd);
+      setEndDateState(newEnd);
+    }
+    setSelectedDay(null);
+  };
+
+  const handleEndDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.value) return;
+    const [y, m, d] = e.target.value.split("-").map(Number);
+    const newEnd = new Date(y, m - 1, d);
+    if (newEnd < startDate) return;
+    setScheduleEndDate(newEnd);
+    setEndDateState(newEnd);
     setSelectedDay(null);
   };
 
@@ -124,9 +144,11 @@ export default function CalendarView() {
   const year = startDate.getFullYear();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const startDow = new Date(year, month, 1).getDay();
-  const windowDays = getScheduleWindowDays(startDate);
+  const windowDays = getScheduleWindowDays(startDate, endDate);
   const startDay = startDate.getDate();
   const endDay = Math.min(startDay + windowDays - 1, daysInMonth);
+  const crossesMonth = endDate.getMonth() !== month || endDate.getFullYear() !== year;
+  const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: endDate.getFullYear() !== year ? "numeric" : undefined });
 
   const cells: (number | null)[] = [
     ...Array(startDow).fill(null),
@@ -225,7 +247,7 @@ export default function CalendarView() {
             </h2>
             <p className="text-xs text-muted-foreground">
               {totalTopics > 0
-                ? `${totalTopics} topics · ${MONTH_NAMES[month]} ${startDay}–${endDay}`
+                ? `${totalTopics} topics · ${windowDays} day window${crossesMonth ? ` (ends ${endLabel})` : ` · ends ${endLabel}`}`
                 : "Add topics to see your schedule"}
             </p>
           </div>
@@ -234,11 +256,22 @@ export default function CalendarView() {
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5">
             <CalendarClock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <label className="text-xs text-muted-foreground font-medium whitespace-nowrap">Starts:</label>
+            <label className="text-xs text-muted-foreground font-medium whitespace-nowrap">Start:</label>
             <input
               type="date"
               value={dateInputValue}
               onChange={handleDateChange}
+              className="text-xs font-medium text-foreground bg-transparent border-none outline-none cursor-pointer"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1.5">
+            <CalendarClock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <label className="text-xs text-muted-foreground font-medium whitespace-nowrap">End:</label>
+            <input
+              type="date"
+              value={isoDate(endDate)}
+              min={dateInputValue}
+              onChange={handleEndDateChange}
               className="text-xs font-medium text-foreground bg-transparent border-none outline-none cursor-pointer"
             />
           </div>

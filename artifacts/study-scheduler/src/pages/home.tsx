@@ -13,6 +13,9 @@ import {
   ALL_SUBJECT_GROUPS,
   getScheduleStartDate,
   setScheduleStartDate,
+  getScheduleEndDate,
+  setScheduleEndDate,
+  getScheduleWindowDays,
   isoDate,
   type SubjectGroup,
   type Topic,
@@ -157,9 +160,14 @@ export default function Home() {
   }), [topicsMap]);
 
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
+  const [endDate, setEndDateState] = useState<Date>(() => {
+    const s = getScheduleStartDate();
+    return getScheduleEndDate(s);
+  });
   const [calendarKey, setCalendarKey] = useState(0);
-  const startLabel = startDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-  const monthLabel = startDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const startLabel = startDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const windowDays = getScheduleWindowDays(startDate, endDate);
 
   const handleStartDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.value) return;
@@ -167,11 +175,26 @@ export default function Home() {
     const newDate = new Date(y, m - 1, d);
     setScheduleStartDate(newDate);
     setStartDateState(newDate);
+    if (newDate > endDate) {
+      const newEnd = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
+      setScheduleEndDate(newEnd);
+      setEndDateState(newEnd);
+    }
     setCalendarKey(k => k + 1);
-  }, []);
+  }, [endDate]);
+
+  const handleEndDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.value) return;
+    const [y, m, d] = e.target.value.split("-").map(Number);
+    const newEnd = new Date(y, m - 1, d);
+    if (newEnd < startDate) return;
+    setScheduleEndDate(newEnd);
+    setEndDateState(newEnd);
+    setCalendarKey(k => k + 1);
+  }, [startDate]);
 
   const handleExportAll = () => {
-    const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS, topicsMap);
+    const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS, topicsMap, endDate);
     if (!csv) return;
     downloadCSV(csv, `final-year-revision-schedule.csv`);
     setExportAllState("done");
@@ -179,7 +202,7 @@ export default function Home() {
   };
 
   const handleExportSeparated = async () => {
-    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS, topicsMap);
+    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS, topicsMap, endDate);
     if (files.length === 0) return;
     setExportSepState("downloading");
     setDownloadProgress(files.map(f => f.parentLabel));
@@ -274,7 +297,8 @@ export default function Home() {
             <h1 className="text-3xl font-bold text-foreground">Final Year Study Planner</h1>
           </div>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage topics across all subjects and generate your revision schedule starting <strong>{startLabel}</strong>.
+            Schedule <strong>{startLabel}</strong> → <strong>{endLabel}</strong>
+            <span className="text-muted-foreground/70"> · {windowDays} day{windowDays !== 1 ? "s" : ""}</span>
           </p>
         </div>
 
@@ -295,6 +319,15 @@ export default function Home() {
                 type="date"
                 value={isoDate(startDate)}
                 onChange={handleStartDateChange}
+                className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+              />
+              <label htmlFor="end-date-picker" className="text-xs text-muted-foreground hidden sm:block">End:</label>
+              <input
+                id="end-date-picker"
+                type="date"
+                value={isoDate(endDate)}
+                min={isoDate(startDate)}
+                onChange={handleEndDateChange}
                 className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
               />
               <ChevronDown

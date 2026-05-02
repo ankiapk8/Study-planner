@@ -35,6 +35,7 @@ export function generateId(): string {
 }
 
 const SCHEDULE_START_KEY = "schedule-start-date";
+const SCHEDULE_END_KEY = "schedule-end-date";
 
 export function getScheduleStartDate(): Date {
   try {
@@ -51,9 +52,26 @@ export function setScheduleStartDate(date: Date): void {
   localStorage.setItem(SCHEDULE_START_KEY, date.toISOString());
 }
 
-export function getScheduleWindowDays(startDate: Date): number {
-  const lastDay = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0);
-  return Math.max(lastDay.getDate() - startDate.getDate() + 1, 1);
+export function getScheduleEndDate(startDate: Date): Date {
+  try {
+    const stored = localStorage.getItem(SCHEDULE_END_KEY);
+    if (stored) {
+      const d = new Date(stored);
+      if (!isNaN(d.getTime()) && d >= startDate) return d;
+    }
+  } catch {}
+  return new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0);
+}
+
+export function setScheduleEndDate(date: Date): void {
+  localStorage.setItem(SCHEDULE_END_KEY, date.toISOString());
+}
+
+export function getScheduleWindowDays(startDate: Date, endDate?: Date): number {
+  const end = endDate ?? getScheduleEndDate(startDate);
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const days = Math.floor((end.getTime() - startDate.getTime()) / msPerDay) + 1;
+  return Math.max(Math.min(days, 365), 1);
 }
 
 export function formatStartDate(date: Date): string {
@@ -132,6 +150,7 @@ export function computeSchedule(
   groups: SubjectGroup[],
   topicsMap: Record<string, Topic[]>,
   startDate?: Date,
+  endDate?: Date,
 ): ScheduledItem[] {
   const allEntries: {
     topic: Topic;
@@ -167,7 +186,8 @@ export function computeSchedule(
   });
 
   const start = startDate ?? getScheduleStartDate();
-  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start));
+  const end = endDate ?? getScheduleEndDate(start);
+  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start, end));
   return scheduled.map(({ topic, firstDate, secondDate }, i) => ({
     topic,
     subjectLabel: allEntries[i].subjectLabel,
@@ -178,12 +198,13 @@ export function computeSchedule(
   }));
 }
 
-export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parentLabel: string): string {
+export function generateSubjectCSV(topics: Topic[], subjectLabel: string, parentLabel: string, endDate?: Date): string {
   if (topics.length === 0) return "";
 
   const sorted = [...topics].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   const s = getScheduleStartDate();
-  const scheduled = assignDates(sorted, s, getScheduleWindowDays(s));
+  const e = endDate ?? getScheduleEndDate(s);
+  const scheduled = assignDates(sorted, s, getScheduleWindowDays(s, e));
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }) =>
     csvRow([
@@ -217,6 +238,7 @@ export function generateGroupCSV(
   groups: SubjectGroup[],
   parentLabel: string,
   topicsMap: Record<string, Topic[]>,
+  endDate?: Date,
 ): string {
   const entries: {
     topic: Topic;
@@ -251,7 +273,8 @@ export function generateGroupCSV(
   });
 
   const s = getScheduleStartDate();
-  const scheduled = assignDates(entries.map(e => e.topic), s, getScheduleWindowDays(s));
+  const e = endDate ?? getScheduleEndDate(s);
+  const scheduled = assignDates(entries.map(e => e.topic), s, getScheduleWindowDays(s, e));
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
     const entry = entries[i];
@@ -279,6 +302,7 @@ export function generateGroupCSV(
 export function generateAllSubjectsCSV(
   groups: SubjectGroup[],
   topicsMap: Record<string, Topic[]>,
+  endDate?: Date,
 ): string {
   const start = getScheduleStartDate();
 
@@ -316,10 +340,11 @@ export function generateAllSubjectsCSV(
     return a.topic.name.localeCompare(b.topic.name);
   });
 
+  const end = endDate ?? getScheduleEndDate(start);
   const scheduled = assignDates(
     allEntries.map(e => e.topic),
     start,
-    30
+    getScheduleWindowDays(start, end),
   );
 
   const rows = scheduled.map(({ topic, firstDate, secondDate }, i) => {
@@ -355,6 +380,7 @@ export interface SeparatedCSV {
 export function generateSeparatedCSVs(
   groups: SubjectGroup[],
   topicsMap: Record<string, Topic[]>,
+  endDate?: Date,
 ): SeparatedCSV[] {
   const start = getScheduleStartDate();
 
@@ -392,7 +418,8 @@ export function generateSeparatedCSVs(
     return a.topic.name.localeCompare(b.topic.name);
   });
 
-  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start));
+  const end = endDate ?? getScheduleEndDate(start);
+  const scheduled = assignDates(allEntries.map(e => e.topic), start, getScheduleWindowDays(start, end));
 
   const byKey = new Map<string, { topic: Topic; subjectLabel: string; parentLabel: string; firstDate: Date; secondDate: Date }[]>();
 
