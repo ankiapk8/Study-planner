@@ -16,3 +16,14 @@ export const userTopicsTable = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.storageKey] })],
 );
+
+export const userPreferencesTable = pgTable("user_preferences", {
+  userId: varchar("user_id")
+    .primaryKey()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  preferences: jsonb("preferences").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
