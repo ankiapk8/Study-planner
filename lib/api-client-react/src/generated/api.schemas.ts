@@ -106,6 +106,34 @@ export interface UpsertTopicsRequest {
   topics: Topic[];
 }
 
+export interface SchedulePreferences {
+  /**
+   * ISO date string YYYY-MM-DD
+   * @nullable
+   */
+  scheduleStartDate?: string | null;
+  /**
+   * ISO date string YYYY-MM-DD
+   * @nullable
+   */
+  scheduleEndDate?: string | null;
+  /**
+   * @minimum 1
+   * @nullable
+   */
+  spacingDays?: number | null;
+  /** @nullable */
+  weightByDifficulty?: boolean | null;
+}
+
+export interface PreferencesEnvelope {
+  preferences: SchedulePreferences;
+}
+
+export interface UpsertPreferencesRequest {
+  preferences: SchedulePreferences;
+}
+
 /**
  * Opaque session token — `Bearer <sid>`.
  */

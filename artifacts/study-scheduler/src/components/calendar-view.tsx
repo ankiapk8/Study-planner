@@ -81,10 +81,17 @@ function getMonthsBetween(startDate: Date, endDate: Date): { year: number; month
   return result;
 }
 
-export default function CalendarView() {
+interface CalendarViewProps {
+  initialStartDate?: Date;
+  initialEndDate?: Date;
+  onRangeChange?: (start: Date, end: Date) => void;
+}
+
+export default function CalendarView({ initialStartDate, initialEndDate, onRangeChange }: CalendarViewProps) {
   const queryClient = useQueryClient();
-  const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
+  const [startDate, setStartDateState] = useState<Date>(() => initialStartDate ?? getScheduleStartDate());
   const [endDate, setEndDateState] = useState<Date>(() => {
+    if (initialEndDate) return initialEndDate;
     const s = getScheduleStartDate();
     return getScheduleEndDate(s);
   });
@@ -145,6 +152,9 @@ export default function CalendarView() {
       const newEnd = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
       setScheduleEndDate(newEnd);
       setEndDateState(newEnd);
+      onRangeChange?.(newDate, newEnd);
+    } else {
+      onRangeChange?.(newDate, endDate);
     }
     setSelectedDay(null);
   };
@@ -156,6 +166,7 @@ export default function CalendarView() {
     if (newEnd < startDate) return;
     setScheduleEndDate(newEnd);
     setEndDateState(newEnd);
+    onRangeChange?.(startDate, newEnd);
     setSelectedDay(null);
   };
 

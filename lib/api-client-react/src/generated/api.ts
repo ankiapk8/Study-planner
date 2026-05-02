@@ -26,7 +26,9 @@ import type {
   LogoutSuccess,
   MobileTokenExchangeRequest,
   MobileTokenExchangeSuccess,
+  PreferencesEnvelope,
   TopicsEnvelope,
+  UpsertPreferencesRequest,
   UpsertTopicsRequest,
 } from "./api.schemas";
 
@@ -625,6 +627,167 @@ export const useUpsertTopics = <
   TContext
 > => {
   return useMutation(getUpsertTopicsMutationOptions(options));
+};
+
+/**
+ * @summary Get schedule preferences for the current user
+ */
+export const getGetPreferencesUrl = () => {
+  return `/api/preferences`;
+};
+
+export const getPreferences = async (
+  options?: RequestInit,
+): Promise<PreferencesEnvelope> => {
+  return customFetch<PreferencesEnvelope>(getGetPreferencesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPreferencesQueryKey = () => {
+  return [`/api/preferences`] as const;
+};
+
+export const getGetPreferencesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPreferences>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPreferences>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPreferencesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreferences>>> = ({
+    signal,
+  }) => getPreferences({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPreferences>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPreferencesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPreferences>>
+>;
+export type GetPreferencesQueryError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Get schedule preferences for the current user
+ */
+
+export function useGetPreferences<
+  TData = Awaited<ReturnType<typeof getPreferences>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPreferences>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPreferencesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save schedule preferences for the current user
+ */
+export const getUpsertPreferencesUrl = () => {
+  return `/api/preferences`;
+};
+
+export const upsertPreferences = async (
+  upsertPreferencesRequest: UpsertPreferencesRequest,
+  options?: RequestInit,
+): Promise<PreferencesEnvelope> => {
+  return customFetch<PreferencesEnvelope>(getUpsertPreferencesUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(upsertPreferencesRequest),
+  });
+};
+
+export const getUpsertPreferencesMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertPreferences>>,
+    TError,
+    { data: BodyType<UpsertPreferencesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upsertPreferences>>,
+  TError,
+  { data: BodyType<UpsertPreferencesRequest> },
+  TContext
+> => {
+  const mutationKey = ["upsertPreferences"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upsertPreferences>>,
+    { data: BodyType<UpsertPreferencesRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return upsertPreferences(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpsertPreferencesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upsertPreferences>>
+>;
+export type UpsertPreferencesMutationBody = BodyType<UpsertPreferencesRequest>;
+export type UpsertPreferencesMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Save schedule preferences for the current user
+ */
+export const useUpsertPreferences = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertPreferences>>,
+    TError,
+    { data: BodyType<UpsertPreferencesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upsertPreferences>>,
+  TError,
+  { data: BodyType<UpsertPreferencesRequest> },
+  TContext
+> => {
+  return useMutation(getUpsertPreferencesMutationOptions(options));
 };
 
 /**

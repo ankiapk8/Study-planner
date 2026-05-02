@@ -30,6 +30,8 @@ import {
   useGetAllTopics,
   useUpsertTopics,
   getGetAllTopicsQueryKey,
+  useGetPreferences,
+  useUpsertPreferences,
 } from "@workspace/api-client-react";
 import {
   BookOpen, ChevronRight, ChevronDown, Download, FileSpreadsheet, CheckCircle2, Files,
@@ -186,6 +188,78 @@ export default function Home() {
   const [weightByDiff, setWeightByDiffState] = useState<boolean>(() => getWeightByDifficulty());
   const [calendarKey, setCalendarKey] = useState(0);
 
+  const { data: prefsData } = useGetPreferences({
+    query: { queryKey: ["preferences", user?.id], enabled: !!user },
+  });
+  const { mutate: upsertPrefs } = useUpsertPreferences();
+  const prefsSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (prefsSyncTimerRef.current) clearTimeout(prefsSyncTimerRef.current);
+    };
+  }, []);
+
+  const schedulePrefSync = useCallback((
+    s: Date, e: Date, sp: number, wd: boolean,
+  ) => {
+    if (prefsSyncTimerRef.current) clearTimeout(prefsSyncTimerRef.current);
+    prefsSyncTimerRef.current = setTimeout(() => {
+      upsertPrefs({
+        data: {
+          preferences: {
+            scheduleStartDate: isoDate(s),
+            scheduleEndDate: isoDate(e),
+            spacingDays: sp,
+            weightByDifficulty: wd,
+          },
+        },
+      });
+    }, 1000);
+  }, [upsertPrefs]);
+
+  const prefsAppliedForRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!user || !prefsData) return;
+    if (prefsAppliedForRef.current === user.id) return;
+    prefsAppliedForRef.current = user.id;
+    if (prefsSyncTimerRef.current) {
+      clearTimeout(prefsSyncTimerRef.current);
+      prefsSyncTimerRef.current = null;
+    }
+    const p = prefsData.preferences;
+    let changed = false;
+    if (p.scheduleStartDate) {
+      const parts = p.scheduleStartDate.split("-").map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (!isNaN(d.getTime())) {
+        setScheduleStartDate(d);
+        setStartDateState(d);
+        changed = true;
+      }
+    }
+    if (p.scheduleEndDate) {
+      const parts = p.scheduleEndDate.split("-").map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (!isNaN(d.getTime())) {
+        setScheduleEndDate(d);
+        setEndDateState(d);
+        changed = true;
+      }
+    }
+    if (p.spacingDays != null) {
+      setSpacingDays(p.spacingDays);
+      setSpacingState(p.spacingDays);
+      changed = true;
+    }
+    if (p.weightByDifficulty != null) {
+      setWeightByDifficulty(p.weightByDifficulty);
+      setWeightByDiffState(p.weightByDifficulty);
+      changed = true;
+    }
+    if (changed) setCalendarKey(k => k + 1);
+  }, [user, prefsData]);
+
   const startLabel = startDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const windowDays = getScheduleWindowDays(startDate, endDate);
@@ -209,13 +283,15 @@ export default function Home() {
     const newDate = new Date(y, m - 1, d);
     setScheduleStartDate(newDate);
     setStartDateState(newDate);
+    let newEnd = endDate;
     if (newDate > endDate) {
-      const newEnd = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
+      newEnd = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
       setScheduleEndDate(newEnd);
       setEndDateState(newEnd);
     }
     setCalendarKey(k => k + 1);
-  }, [endDate]);
+    schedulePrefSync(newDate, newEnd, spacing, weightByDiff);
+  }, [endDate, spacing, weightByDiff, schedulePrefSync]);
 
   const handleEndDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.value) return;
@@ -225,20 +301,29 @@ export default function Home() {
     setScheduleEndDate(newEnd);
     setEndDateState(newEnd);
     setCalendarKey(k => k + 1);
-  }, [startDate]);
+    schedulePrefSync(startDate, newEnd, spacing, weightByDiff);
+  }, [startDate, spacing, weightByDiff, schedulePrefSync]);
 
   const handleSpacingChange = useCallback((val: string) => {
     const n = Number(val);
     setSpacingDays(n);
     setSpacingState(n);
     setCalendarKey(k => k + 1);
-  }, []);
+    schedulePrefSync(startDate, endDate, n, weightByDiff);
+  }, [startDate, endDate, weightByDiff, schedulePrefSync]);
 
   const handleWeightToggle = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setWeightByDifficulty(e.target.checked);
     setWeightByDiffState(e.target.checked);
     setCalendarKey(k => k + 1);
-  }, []);
+    schedulePrefSync(startDate, endDate, spacing, e.target.checked);
+  }, [startDate, endDate, spacing, schedulePrefSync]);
+
+  const handleCalendarRangeChange = useCallback((start: Date, end: Date) => {
+    setStartDateState(start);
+    setEndDateState(end);
+    schedulePrefSync(start, end, spacing, weightByDiff);
+  }, [spacing, weightByDiff, schedulePrefSync]);
 
   const handleExportAll = () => {
     const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS, topicsMap, endDate, spacing, weightByDiff);
@@ -836,7 +921,12 @@ export default function Home() {
 
         {/* Calendar */}
         <div className="mb-6" data-calendar-section>
-          <CalendarView key={calendarKey} />
+          <CalendarView
+            key={calendarKey}
+            initialStartDate={startDate}
+            initialEndDate={endDate}
+            onRangeChange={handleCalendarRangeChange}
+          />
         </div>
 
         {/* Subjects */}

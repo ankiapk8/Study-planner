@@ -154,6 +154,71 @@ export const UpsertTopicsResponse = zod.object({
 });
 
 /**
+ * @summary Get schedule preferences for the current user
+ */
+export const GetPreferencesHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — `Bearer <sid>`."),
+});
+
+export const GetPreferencesResponse = zod.object({
+  preferences: zod.object({
+    scheduleStartDate: zod
+      .string()
+      .nullish()
+      .describe("ISO date string YYYY-MM-DD"),
+    scheduleEndDate: zod
+      .string()
+      .nullish()
+      .describe("ISO date string YYYY-MM-DD"),
+    spacingDays: zod.number().min(1).nullish(),
+    weightByDifficulty: zod.boolean().nullish(),
+  }),
+});
+
+/**
+ * @summary Save schedule preferences for the current user
+ */
+export const UpsertPreferencesHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — `Bearer <sid>`."),
+});
+
+export const UpsertPreferencesBody = zod.object({
+  preferences: zod.object({
+    scheduleStartDate: zod
+      .string()
+      .nullish()
+      .describe("ISO date string YYYY-MM-DD"),
+    scheduleEndDate: zod
+      .string()
+      .nullish()
+      .describe("ISO date string YYYY-MM-DD"),
+    spacingDays: zod.number().min(1).nullish(),
+    weightByDifficulty: zod.boolean().nullish(),
+  }),
+});
+
+export const UpsertPreferencesResponse = zod.object({
+  preferences: zod.object({
+    scheduleStartDate: zod
+      .string()
+      .nullish()
+      .describe("ISO date string YYYY-MM-DD"),
+    scheduleEndDate: zod
+      .string()
+      .nullish()
+      .describe("ISO date string YYYY-MM-DD"),
+    spacingDays: zod.number().min(1).nullish(),
+    weightByDifficulty: zod.boolean().nullish(),
+  }),
+});
+
+/**
  * @summary Exchange a mobile OIDC code for a session token
  */
 
