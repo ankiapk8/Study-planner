@@ -481,7 +481,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
                 onClick={() => toggleStatus(s)}
                 className={`text-[11px] px-2 py-0.5 rounded-full border font-medium transition-colors ${
                   activeStatuses.has(s)
-                    ? "bg-primary text-primary-foreground border-primary"
+                    ? STATUS_COLORS[s]
                     : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
                 }`}
               >
@@ -495,7 +495,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
                 onClick={() => togglePriority(p)}
                 className={`text-[11px] px-2 py-0.5 rounded-full border font-medium transition-colors ${
                   activePriorities.has(p)
-                    ? "bg-primary text-primary-foreground border-primary"
+                    ? PRIORITY_COLORS[p]
                     : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
                 }`}
               >
@@ -509,11 +509,11 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
             )}
           </div>
 
-          {hasActiveFilters && (
-            <p className="text-[11px] text-muted-foreground">
-              Showing {filteredTopics.length} of {topics.length} topics
-            </p>
-          )}
+          <p className="text-[11px] text-muted-foreground">
+            {hasActiveFilters
+              ? `Showing ${filteredTopics.length} of ${topics.length} topics`
+              : `${topics.length} topic${topics.length === 1 ? "" : "s"}`}
+          </p>
         </div>
       )}
 
