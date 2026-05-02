@@ -18,3 +18,9 @@ id = "4rDhegjZ6QiyAafq0OwX-"
 uri = "file://Task-1-Auth-Dashboard-Bug-Fixes.md"
 type = "text"
 title = "Task-1-Auth-Dashboard-Bug-Fixes.md"
+
+[[outputs]]
+id = "exvtDMXcZ_WfnyQw6ZakB"
+uri = "file://Task-ManualStartFinishDates.md"
+type = "text"
+title = "Task-ManualStartFinishDates.md"
