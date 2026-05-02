@@ -145,10 +145,16 @@ export default function Home() {
   const revised = useMemo(() => allTopics.filter(t => t.status === "Revised").length, [allTopics]);
   const completed = done + revised;
 
-  const subjectCounts = useMemo(() => SUBJECTS.map(s => ({
-    ...s,
-    count: s.keys.reduce((sum, k) => sum + (topicsMap[k]?.length ?? 0), 0),
-  })), [topicsMap]);
+  const subjectCounts = useMemo(() => SUBJECTS.map(s => {
+    const topics = s.keys.flatMap(k => topicsMap[k] ?? []);
+    const count = topics.length;
+    const ns = topics.filter(t => t.status === "Not Started").length;
+    const ip = topics.filter(t => t.status === "In Progress").length;
+    const dn = topics.filter(t => t.status === "Done").length;
+    const rv = topics.filter(t => t.status === "Revised").length;
+    const comp = dn + rv;
+    return { ...s, count, notStarted: ns, inProgress: ip, done: dn, revised: rv, completed: comp };
+  }), [topicsMap]);
 
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
   const [calendarKey, setCalendarKey] = useState(0);
@@ -418,21 +424,59 @@ export default function Home() {
 
               {/* Per-subject breakdown */}
               <div>
-                <p className="text-xs font-medium text-foreground mb-2">Topics per Subject</p>
-                <div className="space-y-1.5">
-                  {subjectCounts.map(s => (
-                    <div key={s.label} className="flex items-center gap-2">
-                      <span className="text-sm w-5">{s.icon}</span>
-                      <span className="text-xs text-muted-foreground w-28 shrink-0 truncate">{s.label}</span>
-                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${s.barColor}`}
-                          style={{ width: totalTopics > 0 ? `${pct(s.count, totalTopics)}%` : "0%" }}
-                        />
+                <p className="text-xs font-medium text-foreground mb-2">Completion per Subject</p>
+                <div className="space-y-3">
+                  {subjectCounts.filter(s => s.count > 0).map(s => (
+                    <div key={s.label}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm">{s.icon}</span>
+                          <span className="text-xs font-medium text-foreground">{s.label}</span>
+                          <span className="text-[11px] text-muted-foreground">({s.count})</span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-green-600">{pct(s.completed, s.count)}%</span>
                       </div>
-                      <span className="text-xs font-medium text-muted-foreground w-6 text-right">{s.count}</span>
+                      <div className="h-2.5 rounded-full bg-muted overflow-hidden flex">
+                        {s.done > 0 && (
+                          <div
+                            className="h-full bg-emerald-400 transition-all duration-500"
+                            style={{ width: `${pct(s.done, s.count)}%` }}
+                            title={`Done: ${s.done}`}
+                          />
+                        )}
+                        {s.revised > 0 && (
+                          <div
+                            className="h-full bg-green-600 transition-all duration-500"
+                            style={{ width: `${pct(s.revised, s.count)}%` }}
+                            title={`Revised: ${s.revised}`}
+                          />
+                        )}
+                        {s.inProgress > 0 && (
+                          <div
+                            className="h-full bg-amber-400 transition-all duration-500"
+                            style={{ width: `${pct(s.inProgress, s.count)}%` }}
+                            title={`In Progress: ${s.inProgress}`}
+                          />
+                        )}
+                      </div>
+                      <div className="flex gap-2.5 mt-1 flex-wrap">
+                        {[
+                          { label: "Not Started", val: s.notStarted, color: "bg-slate-300" },
+                          { label: "In Progress", val: s.inProgress, color: "bg-amber-400" },
+                          { label: "Done", val: s.done, color: "bg-emerald-400" },
+                          { label: "Revised", val: s.revised, color: "bg-green-600" },
+                        ].filter(st => st.val > 0).map(st => (
+                          <span key={st.label} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <span className={`w-1.5 h-1.5 rounded-full ${st.color}`} />
+                            {st.label} ({st.val})
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   ))}
+                  {subjectCounts.every(s => s.count === 0) && (
+                    <p className="text-xs text-muted-foreground text-center py-1">No topics added yet.</p>
+                  )}
                 </div>
               </div>
             </div>
