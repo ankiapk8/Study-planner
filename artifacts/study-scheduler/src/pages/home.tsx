@@ -467,7 +467,15 @@ export default function Home() {
                           <span className="text-xs font-medium text-foreground">{s.label}</span>
                           <span className="text-[11px] text-muted-foreground">({s.count})</span>
                         </div>
-                        <span className="text-[11px] font-semibold text-green-600">{pct(s.completed, s.count)}%</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setLocation(s.path)}
+                            className="text-xs text-primary hover:underline leading-none"
+                          >
+                            Go to topics →
+                          </button>
+                          <span className="text-[11px] font-semibold text-green-600">{pct(s.completed, s.count)}%</span>
+                        </div>
                       </div>
                       <div className="h-2.5 rounded-full bg-muted overflow-hidden flex">
                         {s.done > 0 && (
@@ -680,22 +688,40 @@ export default function Home() {
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Subjects</h2>
         <div className="grid grid-cols-1 gap-3">
           {SUBJECTS.map(subject => {
-            const count = subjectCounts.find(s => s.label === subject.label)?.count ?? 0;
+            const sc = subjectCounts.find(s => s.label === subject.label);
+            const count = sc?.count ?? 0;
             return (
               <button
                 key={subject.path}
                 onClick={() => setLocation(subject.path)}
                 className={`w-full text-left rounded-xl border ${subject.border} ${subject.bg} px-5 py-4 flex items-center justify-between hover:opacity-80 transition-opacity shadow-sm group`}
               >
-                <div className="flex items-center gap-4">
-                  <span className="text-3xl">{subject.icon}</span>
-                  <div>
+                <div className="flex items-center gap-4 w-full min-w-0">
+                  <span className="text-3xl shrink-0">{subject.icon}</span>
+                  <div className="flex-1 min-w-0">
                     <h2 className={`text-base font-semibold ${subject.text} flex items-center gap-1`}>
                       {subject.label}
                       <ChevronRight className="w-4 h-4 opacity-50 group-hover:translate-x-0.5 transition-transform" />
                     </h2>
                     <p className="text-xs text-muted-foreground mt-0.5">{subject.description}</p>
-                    <p className={`text-xs font-medium mt-0.5 ${subject.text}`}>{count} topic{count !== 1 ? "s" : ""}</p>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${subject.bg} ${subject.text} border ${subject.border}`}>
+                        {count} topic{count !== 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    {count > 0 && sc && (
+                      <div className="mt-1.5 h-1.5 rounded-full overflow-hidden flex bg-black/10 w-full">
+                        {sc.done > 0 && (
+                          <div className="h-full bg-emerald-400" style={{ width: `${pct(sc.done, count)}%` }} title={`Done: ${sc.done}`} />
+                        )}
+                        {sc.revised > 0 && (
+                          <div className="h-full bg-green-600" style={{ width: `${pct(sc.revised, count)}%` }} title={`Revised: ${sc.revised}`} />
+                        )}
+                        {sc.inProgress > 0 && (
+                          <div className="h-full bg-amber-400" style={{ width: `${pct(sc.inProgress, count)}%` }} title={`In Progress: ${sc.inProgress}`} />
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </button>
