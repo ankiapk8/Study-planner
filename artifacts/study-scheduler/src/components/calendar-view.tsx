@@ -10,7 +10,7 @@ import {
   useUpsertTopics,
   getGetAllTopicsQueryKey,
 } from "@workspace/api-client-react";
-import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil, ExternalLink, Video, BookOpen, FileText, StickyNote } from "lucide-react";
+import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil, ExternalLink, Video, BookOpen, FileText, StickyNote, CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -80,6 +80,12 @@ export default function CalendarView() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>("");
   const calendarRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  const today = useMemo(() => {
+    const d = new Date();
+    return { day: d.getDate(), month: d.getMonth(), year: d.getFullYear() };
+  }, []);
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 50); return () => clearTimeout(t); }, []);
 
@@ -149,6 +155,17 @@ export default function CalendarView() {
   const endDay = Math.min(startDay + windowDays - 1, daysInMonth);
   const crossesMonth = endDate.getMonth() !== month || endDate.getFullYear() !== year;
   const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: endDate.getFullYear() !== year ? "numeric" : undefined });
+
+  const todayIsInCalendarMonth = today.month === month && today.year === year;
+  const todayIsInWindow = todayIsInCalendarMonth && today.day >= startDay && today.day <= endDay;
+
+  const handleJumpToToday = useCallback(() => {
+    if (!todayIsInCalendarMonth) return;
+    setSelectedDay(today.day);
+    setTimeout(() => {
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
+  }, [todayIsInCalendarMonth, today.day]);
 
   const cells: (number | null)[] = [
     ...Array(startDow).fill(null),
@@ -287,6 +304,17 @@ export default function CalendarView() {
 
           <Button
             size="sm" variant="outline"
+            onClick={handleJumpToToday}
+            disabled={!todayIsInCalendarMonth}
+            className="gap-1.5 text-xs h-8"
+            title="Jump to today"
+          >
+            <CalendarCheck className="w-3.5 h-3.5" />
+            Today
+          </Button>
+
+          <Button
+            size="sm" variant="outline"
             onClick={handleSaveImage}
             disabled={downloading || totalTopics === 0}
             className="gap-1.5 text-xs h-8"
@@ -323,6 +351,7 @@ export default function CalendarView() {
             const isBeforeStart = day < startDay;
             const cellIndex = idx - startDow;
             const delay = mounted ? `${cellIndex * 12}ms` : "0ms";
+            const isToday = todayIsInCalendarMonth && day === today.day;
 
             return (
               <button
@@ -336,14 +365,23 @@ export default function CalendarView() {
                   isBeforeStart ? "opacity-40" : "",
                   isSelected && priority
                     ? `${PRIORITY_CELL_BG[priority]} ring-2 ring-offset-1 ${PRIORITY_TEXT[priority]} ring-current`
-                    : hasTopics
-                      ? `${PRIORITY_CELL_BG[priority!]} border-transparent hover:ring-1 hover:ring-current ${PRIORITY_TEXT[priority!]} cursor-pointer`
-                      : "bg-transparent border-transparent cursor-default",
+                    : isToday && todayIsInWindow
+                      ? `${hasTopics ? PRIORITY_CELL_BG[priority!] : "bg-primary/5"} border-transparent ring-2 ring-offset-1 ring-primary ${hasTopics ? "cursor-pointer" : "cursor-default"}`
+                      : isToday
+                        ? "bg-slate-50 border-slate-300 ring-2 ring-offset-1 ring-slate-400"
+                        : hasTopics
+                          ? `${PRIORITY_CELL_BG[priority!]} border-transparent hover:ring-1 hover:ring-current ${PRIORITY_TEXT[priority!]} cursor-pointer`
+                          : "bg-transparent border-transparent cursor-default",
                 ].join(" ")}
               >
-                <span className={`text-[11px] font-bold leading-none mb-1 ${
-                  hasTopics ? PRIORITY_TEXT[priority!] : "text-muted-foreground/50"
-                }`}>
+                <span className={[
+                  "text-[11px] font-bold leading-none mb-1",
+                  isToday
+                    ? "text-primary"
+                    : hasTopics
+                      ? PRIORITY_TEXT[priority!]
+                      : "text-muted-foreground/50",
+                ].join(" ")}>
                   {day}
                 </span>
 
@@ -370,7 +408,7 @@ export default function CalendarView() {
 
       {/* Selected day detail — with inline editing */}
       {selectedDay !== null && selectedItems.length > 0 && (
-        <div className={`mx-3 mb-3 rounded-lg border p-3 animate-in fade-in slide-in-from-top-2 duration-200 ${PRIORITY_CELL_BG[dominantPriority(selectedItems)]}`}>
+        <div ref={detailRef} className={`mx-3 mb-3 rounded-lg border p-3 animate-in fade-in slide-in-from-top-2 duration-200 ${PRIORITY_CELL_BG[dominantPriority(selectedItems)]}`}>
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-semibold text-foreground">
               {MONTH_NAMES[month]} {selectedDay}, {year} · {selectedItems.length} topic{selectedItems.length !== 1 ? "s" : ""}
