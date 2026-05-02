@@ -129,8 +129,6 @@ function fmtMins(mins: number): string {
   return `${h}h ${m}m`;
 }
 
-const SPACING_OPTIONS = [7, 10, 14, 21, 30];
-
 export default function Home() {
   const [, setLocation] = useLocation();
   const [exportAllState, setExportAllState] = useState<ExportMode>("idle");
@@ -513,16 +511,19 @@ export default function Home() {
                 onChange={handleEndDateChange}
                 className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
               />
-              <select
+              <label htmlFor="spacing-picker" className="text-xs text-muted-foreground hidden sm:block">Spacing (days):</label>
+              <input
+                id="spacing-picker"
+                type="number"
+                min={1}
+                max={365}
                 value={spacing}
-                onChange={e => handleSpacingChange(e.target.value)}
-                title="Second study gap"
-                className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer hidden sm:block"
-              >
-                {SPACING_OPTIONS.map(d => (
-                  <option key={d} value={d}>+{d}d</option>
-                ))}
-              </select>
+                onChange={e => {
+                  const n = parseInt(e.target.value, 10);
+                  if (!isNaN(n) && n > 0) handleSpacingChange(String(n));
+                }}
+                className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 w-16"
+              />
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer hidden sm:flex" title="Weight Hard topics earlier within each priority tier">
                 <span className="relative inline-flex items-center">
                   <input
