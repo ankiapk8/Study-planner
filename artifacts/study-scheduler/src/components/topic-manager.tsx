@@ -44,10 +44,21 @@ interface TopicFormProps {
 }
 
 function TopicForm({ initial, subject, onSave, onClose }: TopicFormProps) {
-  const [form, setForm] = useState<Omit<Topic, "id">>({
-    ...DEFAULT_TOPIC,
-    subject,
-    ...initial,
+  const [form, setForm] = useState<Omit<Topic, "id">>(() => {
+    const isNew = !initial.name;
+    const defaultStatus = isNew
+      ? (() => { try { return (localStorage.getItem("settings-default-status") as Status | null) ?? DEFAULT_TOPIC.status; } catch { return DEFAULT_TOPIC.status; } })()
+      : DEFAULT_TOPIC.status;
+    const defaultPriority = isNew
+      ? (() => { try { return (localStorage.getItem("settings-default-priority") as Priority | null) ?? DEFAULT_TOPIC.priority; } catch { return DEFAULT_TOPIC.priority; } })()
+      : DEFAULT_TOPIC.priority;
+    return {
+      ...DEFAULT_TOPIC,
+      status: defaultStatus,
+      priority: defaultPriority,
+      subject,
+      ...initial,
+    };
   });
 
   const update = (field: keyof typeof form, value: string | number) => {

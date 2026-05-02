@@ -25,9 +25,13 @@ export default function WelcomeModal({ user }: Props) {
 
   if (!open) return null;
 
-  const displayName = user.firstName
+  const storedName = (() => {
+    try { return localStorage.getItem("settings-display-name") || null; } catch { return null; }
+  })();
+
+  const displayName = storedName ?? (user.firstName
     ? `${user.firstName}${user.lastName ? " " + user.lastName : ""}`
-    : user.email ?? "Doctor";
+    : user.email ?? "Doctor");
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 animate-in fade-in duration-200 p-4">
