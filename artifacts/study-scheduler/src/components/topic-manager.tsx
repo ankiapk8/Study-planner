@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { PlusCircle, Trash2, Download, Edit2, Check, FileText, Calendar, AlertCircle, Loader2, Search, X } from "lucide-react";
+import { PlusCircle, Trash2, Download, Edit2, Check, FileText, Calendar, AlertCircle, Loader2, Search, X, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -592,7 +592,8 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
                       </button>
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${DIFFICULTY_COLORS[topic.difficultyLevel]}`}>{topic.difficultyLevel}</span>
                       {(topic.estimatedMinutes ?? 0) > 0 && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                          <Clock className="w-3 h-3" />
                           {Math.floor((topic.estimatedMinutes ?? 0) / 60) > 0
                             ? `${Math.floor((topic.estimatedMinutes ?? 0) / 60)}h${(topic.estimatedMinutes ?? 0) % 60 > 0 ? ` ${(topic.estimatedMinutes ?? 0) % 60}m` : ""}`
                             : `${topic.estimatedMinutes}m`}
