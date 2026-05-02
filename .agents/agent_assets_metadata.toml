@@ -24,3 +24,15 @@ id = "exvtDMXcZ_WfnyQw6ZakB"
 uri = "file://Task-ManualStartFinishDates.md"
 type = "text"
 title = "Task-ManualStartFinishDates.md"
+
+[[outputs]]
+id = "n8KHNLHwuL2Qs5L_rSWXE"
+uri = "file://Task-ManualTopicDateOverride.md"
+type = "text"
+title = "Task-ManualTopicDateOverride.md"
+
+[[outputs]]
+id = "LJDKWBsgT5CIveML53wqH"
+uri = "file://Task-ManualTopicSelection.md"
+type = "text"
+title = "Task-ManualTopicSelection.md"
