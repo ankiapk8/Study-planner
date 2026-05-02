@@ -1,13 +1,37 @@
 import { useAuth } from "@workspace/replit-auth-web";
-import { BookOpen, Loader2, LogIn } from "lucide-react";
+import { BookOpen, Loader2, LogIn, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 
 interface Props {
   children: React.ReactNode;
 }
 
+const SESSION_EXPIRED_KEY = "session-expired";
+
 export default function AuthGate({ children }: Props) {
-  const { isLoading, isAuthenticated, login } = useAuth();
+  const { isLoading, isAuthenticated, login, logout } = useAuth();
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    const flag = sessionStorage.getItem(SESSION_EXPIRED_KEY);
+    if (flag === "true") {
+      setSessionExpired(true);
+      sessionStorage.removeItem(SESSION_EXPIRED_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
+    function handleAuthExpired() {
+      sessionStorage.setItem(SESSION_EXPIRED_KEY, "true");
+      logout();
+    }
+
+    window.addEventListener("auth:expired", handleAuthExpired);
+    return () => {
+      window.removeEventListener("auth:expired", handleAuthExpired);
+    };
+  }, [logout]);
 
   if (isLoading) {
     return (
@@ -24,6 +48,13 @@ export default function AuthGate({ children }: Props) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="max-w-sm w-full text-center">
+          {sessionExpired && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <span>Your session expired. Please sign in again.</span>
+            </div>
+          )}
+
           <div className="mb-6">
             <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
               <BookOpen className="w-8 h-8 text-primary" />
