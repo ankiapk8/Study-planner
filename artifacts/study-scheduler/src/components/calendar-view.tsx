@@ -10,7 +10,7 @@ import {
   useUpsertTopics,
   getGetAllTopicsQueryKey,
 } from "@workspace/api-client-react";
-import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil, ExternalLink, Video, BookOpen, FileText, StickyNote, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil, ExternalLink, Video, BookOpen, FileText, StickyNote, CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -88,7 +88,6 @@ export default function CalendarView() {
     const s = getScheduleStartDate();
     return getScheduleEndDate(s);
   });
-  const [visibleMonthOffset, setVisibleMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -136,11 +135,6 @@ export default function CalendarView() {
 
   const allMonths = useMemo(() => getMonthsBetween(startDate, endDate), [startDate, endDate]);
 
-  const visibleMonth = useMemo(() => {
-    const idx = Math.max(0, Math.min(visibleMonthOffset, allMonths.length - 1));
-    return allMonths[idx] ?? { year: startDate.getFullYear(), month: startDate.getMonth() };
-  }, [allMonths, visibleMonthOffset, startDate]);
-
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.value) return;
     const [y, m, d] = e.target.value.split("-").map(Number);
@@ -153,7 +147,6 @@ export default function CalendarView() {
       setEndDateState(newEnd);
     }
     setSelectedDay(null);
-    setVisibleMonthOffset(0);
   };
 
   const handleEndDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -181,17 +174,16 @@ export default function CalendarView() {
   const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: endDate.getFullYear() !== startDate.getFullYear() ? "numeric" : undefined });
 
   const todayIsInWindow = today.iso >= isoDate(startDate) && today.iso <= isoDate(endDate);
-  const todayMonthIndex = allMonths.findIndex(m => m.year === today.year && m.month === today.month);
-  const todayInCalendar = todayMonthIndex >= 0;
+  const todayInCalendar = allMonths.some(m => m.year === today.year && m.month === today.month);
 
   const handleJumpToToday = useCallback(() => {
     if (!todayInCalendar) return;
-    setVisibleMonthOffset(todayMonthIndex);
     setSelectedDay(today.iso);
     setTimeout(() => {
-      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const monthEl = document.getElementById(`month-${today.year}-${today.month}`);
+      monthEl?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
-  }, [todayInCalendar, todayMonthIndex, today.iso]);
+  }, [todayInCalendar, today.iso, today.year, today.month]);
 
   const dateInputValue = isoDate(startDate);
 
@@ -212,7 +204,7 @@ export default function CalendarView() {
       });
       canvas.toBlob((blob) => {
         if (!blob) return;
-        const name = `study-schedule-${visibleMonth.year}-${String(visibleMonth.month + 1).padStart(2, "0")}.png`;
+        const name = `study-schedule-${isoDate(startDate)}-to-${isoDate(endDate)}.png`;
         const url = URL.createObjectURL(blob);
         setFileName(name);
         setPreviewUrl(url);
@@ -239,9 +231,9 @@ export default function CalendarView() {
     while (cells.length % 7 !== 0) cells.push(null);
 
     return (
-      <div key={`${year}-${month}`} className="mb-4">
+      <div key={`${year}-${month}`} id={`month-${year}-${month}`} className="mb-6">
         {allMonths.length > 1 && (
-          <div className="text-center text-xs font-semibold text-muted-foreground mb-2 select-none">
+          <div className="text-center text-sm font-semibold text-foreground mb-2 select-none">
             {MONTH_NAMES[month]} {year}
           </div>
         )}
@@ -378,7 +370,7 @@ export default function CalendarView() {
             <h2 className="font-semibold text-foreground text-sm">
               {allMonths.length > 1
                 ? `${MONTH_NAMES[allMonths[0].month]} – ${MONTH_NAMES[allMonths[allMonths.length - 1].month]} ${allMonths[allMonths.length - 1].year}`
-                : `${MONTH_NAMES[visibleMonth.month]} ${visibleMonth.year}`} — Study Schedule
+                : `${MONTH_NAMES[allMonths[0]?.month ?? startDate.getMonth()]} ${allMonths[0]?.year ?? startDate.getFullYear()}`} — Study Schedule
             </h2>
             <p className="text-xs text-muted-foreground">
               {totalTopics > 0
@@ -444,45 +436,14 @@ export default function CalendarView() {
         </div>
       </div>
 
-      {/* Month navigation (multi-month) */}
-      {allMonths.length > 1 && (
-        <div className="flex items-center justify-between px-5 py-2 border-b border-border bg-muted/20">
-          <button
-            onClick={() => setVisibleMonthOffset(o => Math.max(0, o - 1))}
-            disabled={visibleMonthOffset === 0}
-            className="p-1 rounded hover:bg-muted disabled:opacity-30 transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="text-sm font-semibold text-foreground">
-            {MONTH_NAMES[visibleMonth.month]} {visibleMonth.year}
-            <span className="text-xs font-normal text-muted-foreground ml-2">
-              ({visibleMonthOffset + 1} of {allMonths.length})
-            </span>
-          </span>
-          <button
-            onClick={() => setVisibleMonthOffset(o => Math.min(allMonths.length - 1, o + 1))}
-            disabled={visibleMonthOffset >= allMonths.length - 1}
-            className="p-1 rounded hover:bg-muted disabled:opacity-30 transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Capturable calendar area */}
+      {/* Capturable calendar area — all months stacked */}
       <div ref={calendarRef} className="p-3 bg-white">
         {allMonths.length === 1 && (
           <div className="text-center text-sm font-semibold text-foreground mb-2 select-none">
-            {MONTH_NAMES[visibleMonth.month]} {visibleMonth.year} — Study Schedule
+            {MONTH_NAMES[allMonths[0].month]} {allMonths[0].year} — Study Schedule
           </div>
         )}
-        {allMonths.length > 1 && (
-          <div className="text-center text-sm font-semibold text-foreground mb-2 select-none">
-            {MONTH_NAMES[visibleMonth.month]} {visibleMonth.year}
-          </div>
-        )}
-        {renderMonthGrid(visibleMonth.year, visibleMonth.month)}
+        {allMonths.map(({ year, month }) => renderMonthGrid(year, month))}
       </div>
 
       {/* Selected day detail — with inline editing */}
