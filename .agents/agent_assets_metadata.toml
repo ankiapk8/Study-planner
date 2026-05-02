@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "4Am7H5tej36aq9LIZvb8F"
+uri = "file://AI_PROMPTS.md"
+type = "text"
+title = "Final Year Study Planner — Complete AI Prompt Guide"
