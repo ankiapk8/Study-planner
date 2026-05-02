@@ -42,3 +42,9 @@ id = "BdCHjA0yFsLhVd3iQ-h87"
 uri = "file://Plan-AllFeatureImprovements.md"
 type = "text"
 title = "Plan-AllFeatureImprovements.md — Full Feature Improvement Plan"
+
+[[outputs]]
+id = "iq_Jwk-As7Rc6JUzjjJFs"
+uri = "file://study-planner-ai-prompts.md"
+type = "text"
+title = "Study Planner — Complete AI Prompt Guide"
