@@ -36,3 +36,9 @@ id = "LJDKWBsgT5CIveML53wqH"
 uri = "file://Task-ManualTopicSelection.md"
 type = "text"
 title = "Task-ManualTopicSelection.md"
+
+[[outputs]]
+id = "BdCHjA0yFsLhVd3iQ-h87"
+uri = "file://Plan-AllFeatureImprovements.md"
+type = "text"
+title = "Plan-AllFeatureImprovements.md — Full Feature Improvement Plan"
