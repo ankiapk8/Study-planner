@@ -14,6 +14,7 @@ import {
   STATUS_COLORS, PRIORITY_COLORS, DIFFICULTY_COLORS,
   NOTION_HEADERS,
   getScheduleStartDate, getScheduleEndDate,
+  writeStudyActivity,
 } from "@/lib/topics";
 import {
   useGetAllTopics,
@@ -320,6 +321,9 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const addTopic = (data: Omit<Topic, "id">) => {
     const updated = [...topics, { ...data, id: generateId() }];
     saveTopicsToServer(updated);
+    if (data.status === "Done" || data.status === "Revised") {
+      writeStudyActivity();
+    }
     setDialogOpen(false);
   };
 
@@ -327,6 +331,9 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
     if (!editingTopic) return;
     const updated = topics.map(t => t.id === editingTopic.id ? { ...data, id: editingTopic.id } : t);
     saveTopicsToServer(updated);
+    if (data.status === "Done" || data.status === "Revised") {
+      writeStudyActivity();
+    }
     setDialogOpen(false);
     setEditingTopic(null);
   };
@@ -338,8 +345,12 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   };
 
   const cycleTopicStatus = (topic: Topic) => {
-    const updated = topics.map(t => t.id === topic.id ? { ...t, status: cycleStatus(t.status) } : t);
+    const newStatus = cycleStatus(topic.status);
+    const updated = topics.map(t => t.id === topic.id ? { ...t, status: newStatus } : t);
     saveTopicsForRow(updated, topic.id);
+    if (newStatus === "Done" || newStatus === "Revised") {
+      writeStudyActivity();
+    }
   };
 
   const cycleTopicPriority = (topic: Topic) => {
@@ -364,6 +375,9 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
       { storageKey, data: { topics: updated } },
       { onSuccess: () => setSelectedIds(new Set()) },
     );
+    if (status === "Done" || status === "Revised") {
+      writeStudyActivity();
+    }
   };
 
   const applyBulkPriority = (priority: Priority) => {
