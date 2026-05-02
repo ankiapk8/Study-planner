@@ -261,7 +261,7 @@ export default function CalendarView({ initialStartDate, initialEndDate, onRange
 
   const selectedItems = selectedDay ? (byDay.get(selectedDay) ?? []) : [];
 
-  const renderMonthGrid = (year: number, month: number) => {
+  const renderMonthGrid = (year: number, month: number, isFirst: boolean) => {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const startDow = new Date(year, month, 1).getDay();
     const windowStart = isoDate(startDate);
@@ -274,11 +274,23 @@ export default function CalendarView({ initialStartDate, initialEndDate, onRange
     while (cells.length % 7 !== 0) cells.push(null);
 
     return (
-      <div key={`${year}-${month}`} id={`month-${year}-${month}`} className="mb-6">
+      <div key={`${year}-${month}`} id={`month-${year}-${month}`} className="mb-4">
         {allMonths.length > 1 && (
-          <div className="text-center text-sm font-semibold text-foreground mb-2 select-none">
-            {MONTH_NAMES[month]} {year}
-          </div>
+          isFirst ? (
+            <div className="text-center mb-3 select-none">
+              <span className="text-xs font-bold tracking-widest uppercase text-muted-foreground">
+                {MONTH_NAMES[month]} {year}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 mt-2 mb-3 select-none">
+              <div className="flex-1 h-px bg-border" />
+              <span className="text-xs font-bold tracking-widest uppercase text-muted-foreground px-1">
+                {MONTH_NAMES[month]} {year}
+              </span>
+              <div className="flex-1 h-px bg-border" />
+            </div>
+          )
         )}
         <div className="grid grid-cols-7">
           {DAY_LABELS.map(d => (
@@ -513,7 +525,7 @@ export default function CalendarView({ initialStartDate, initialEndDate, onRange
             {MONTH_NAMES[allMonths[0].month]} {allMonths[0].year} — Study Schedule
           </div>
         )}
-        {allMonths.map(({ year, month }) => renderMonthGrid(year, month))}
+        {allMonths.map(({ year, month }, idx) => renderMonthGrid(year, month, idx === 0))}
       </div>
 
       {/* Selected day detail — with inline editing */}
