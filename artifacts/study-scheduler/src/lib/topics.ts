@@ -36,6 +36,7 @@ export function generateId(): string {
 
 const SCHEDULE_START_KEY = "schedule-start-date";
 const SCHEDULE_END_KEY = "schedule-end-date";
+const SCHEDULE_SPACING_KEY = "schedule-spacing-days";
 
 export function getScheduleStartDate(): Date {
   try {
@@ -514,6 +515,8 @@ export interface BackupData {
   version: 1;
   exportedAt: string;
   scheduleStartDate: string | null;
+  scheduleEndDate?: string | null;
+  scheduleSpacingDays?: number | null;
   topics: Record<string, Topic[]>;
 }
 
@@ -521,10 +524,13 @@ export function exportBackup(
   groups: SubjectGroup[],
   topicsMap: Record<string, Topic[]>,
 ): void {
+  const spacingRaw = localStorage.getItem(SCHEDULE_SPACING_KEY);
   const data: BackupData = {
     version: 1,
     exportedAt: new Date().toISOString(),
     scheduleStartDate: localStorage.getItem(SCHEDULE_START_KEY),
+    scheduleEndDate: localStorage.getItem(SCHEDULE_END_KEY),
+    scheduleSpacingDays: spacingRaw !== null ? Number(spacingRaw) : null,
     topics: {},
   };
   groups.forEach(g => {

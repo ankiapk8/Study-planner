@@ -252,6 +252,22 @@ export default function Home() {
         localStorage.setItem("schedule-start-date", result.data.scheduleStartDate);
       }
 
+      if (result.data.scheduleEndDate) {
+        localStorage.setItem("schedule-end-date", result.data.scheduleEndDate);
+        const d = new Date(result.data.scheduleEndDate);
+        if (!isNaN(d.getTime())) setEndDateState(d);
+      }
+
+      if (result.data.scheduleSpacingDays != null) {
+        localStorage.setItem("schedule-spacing-days", String(result.data.scheduleSpacingDays));
+      }
+
+      if (result.data.scheduleStartDate) {
+        const d = new Date(result.data.scheduleStartDate);
+        if (!isNaN(d.getTime())) setStartDateState(d);
+      }
+
+      setCalendarKey(k => k + 1);
       queryClient.invalidateQueries({ queryKey: getGetAllTopicsQueryKey() });
       setImportStatus({ ok: true, message: "Backup restored successfully." });
       setTimeout(() => window.location.reload(), 1200);
