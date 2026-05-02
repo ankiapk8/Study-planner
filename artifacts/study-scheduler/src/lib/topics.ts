@@ -114,6 +114,9 @@ export function writeStudyActivity(date?: Date): void {
     const log: Record<string, boolean> = raw ? JSON.parse(raw) : {};
     log[key] = true;
     localStorage.setItem(STUDY_ACTIVITY_KEY, JSON.stringify(log));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("study-activity-updated"));
+    }
   } catch {}
 }
 

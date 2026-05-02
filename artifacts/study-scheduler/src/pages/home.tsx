@@ -262,8 +262,15 @@ export default function Home() {
   const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const windowDays = getScheduleWindowDays(startDate, endDate);
 
-  const streak = useMemo(() => computeStreak(), []);
-  const activityLog = useMemo(() => getStudyActivityLog(), []);
+  const [activityVersion, setActivityVersion] = useState(0);
+  useEffect(() => {
+    const handler = () => setActivityVersion(v => v + 1);
+    window.addEventListener("study-activity-updated", handler);
+    return () => window.removeEventListener("study-activity-updated", handler);
+  }, []);
+
+  const streak = useMemo(() => computeStreak(), [activityVersion]);
+  const activityLog = useMemo(() => getStudyActivityLog(), [activityVersion]);
 
   const [backupDismissed, setBackupDismissed] = useState(false);
   const showBackupReminder = useMemo(() => {
