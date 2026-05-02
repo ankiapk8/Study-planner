@@ -34,19 +34,6 @@ export function generateId(): string {
   return Math.random().toString(36).slice(2, 9);
 }
 
-export function loadTopics(key: string): Topic[] {
-  try {
-    const saved = localStorage.getItem(`topics-${key}`);
-    return saved ? JSON.parse(saved) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveTopics(key: string, topics: Topic[]): void {
-  localStorage.setItem(`topics-${key}`, JSON.stringify(topics));
-}
-
 const SCHEDULE_START_KEY = "schedule-start-date";
 
 export function getScheduleStartDate(): Date {
@@ -141,7 +128,11 @@ export interface ScheduledItem {
   secondDate: Date;
 }
 
-export function computeSchedule(groups: SubjectGroup[], startDate?: Date): ScheduledItem[] {
+export function computeSchedule(
+  groups: SubjectGroup[],
+  topicsMap: Record<string, Topic[]>,
+  startDate?: Date,
+): ScheduledItem[] {
   const allEntries: {
     topic: Topic;
     subjectLabel: string;
@@ -152,7 +143,7 @@ export function computeSchedule(groups: SubjectGroup[], startDate?: Date): Sched
   }[] = [];
 
   groups.forEach((group, gi) => {
-    loadTopics(group.storageKey).forEach(topic => {
+    (topicsMap[group.storageKey] ?? []).forEach(topic => {
       allEntries.push({
         topic,
         subjectLabel: group.subjectLabel,
@@ -222,7 +213,11 @@ export interface SubjectGroup {
   storageKey: string;
 }
 
-export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): string {
+export function generateGroupCSV(
+  groups: SubjectGroup[],
+  parentLabel: string,
+  topicsMap: Record<string, Topic[]>,
+): string {
   const entries: {
     topic: Topic;
     subjectLabel: string;
@@ -232,7 +227,7 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
   }[] = [];
 
   groups.forEach((group, gi) => {
-    const topics = loadTopics(group.storageKey);
+    const topics = topicsMap[group.storageKey] ?? [];
     topics.forEach(topic => {
       entries.push({
         topic,
@@ -281,7 +276,10 @@ export function generateGroupCSV(groups: SubjectGroup[], parentLabel: string): s
   return [csvRow(NOTION_HEADERS), ...rows].join("\n");
 }
 
-export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
+export function generateAllSubjectsCSV(
+  groups: SubjectGroup[],
+  topicsMap: Record<string, Topic[]>,
+): string {
   const start = getScheduleStartDate();
 
   const allEntries: {
@@ -294,7 +292,7 @@ export function generateAllSubjectsCSV(groups: SubjectGroup[]): string {
   }[] = [];
 
   groups.forEach((group, gi) => {
-    const topics = loadTopics(group.storageKey);
+    const topics = topicsMap[group.storageKey] ?? [];
     topics.forEach(topic => {
       allEntries.push({
         topic,
@@ -354,7 +352,10 @@ export interface SeparatedCSV {
   topicCount: number;
 }
 
-export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
+export function generateSeparatedCSVs(
+  groups: SubjectGroup[],
+  topicsMap: Record<string, Topic[]>,
+): SeparatedCSV[] {
   const start = getScheduleStartDate();
 
   const allEntries: {
@@ -367,7 +368,7 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
   }[] = [];
 
   groups.forEach((group, gi) => {
-    const topics = loadTopics(group.storageKey);
+    const topics = topicsMap[group.storageKey] ?? [];
     topics.forEach(topic => {
       allEntries.push({
         topic,
@@ -489,7 +490,10 @@ export interface BackupData {
   topics: Record<string, Topic[]>;
 }
 
-export function exportBackup(groups: SubjectGroup[]): void {
+export function exportBackup(
+  groups: SubjectGroup[],
+  topicsMap: Record<string, Topic[]>,
+): void {
   const data: BackupData = {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -497,7 +501,7 @@ export function exportBackup(groups: SubjectGroup[]): void {
     topics: {},
   };
   groups.forEach(g => {
-    data.topics[g.storageKey] = loadTopics(g.storageKey);
+    data.topics[g.storageKey] = topicsMap[g.storageKey] ?? [];
   });
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: "application/json" });
@@ -509,21 +513,13 @@ export function exportBackup(groups: SubjectGroup[]): void {
   URL.revokeObjectURL(url);
 }
 
-export function importBackup(json: string, groups: SubjectGroup[]): { ok: boolean; message: string } {
+export function importBackup(json: string): { ok: boolean; message: string; data?: BackupData } {
   try {
     const data: BackupData = JSON.parse(json);
     if (data.version !== 1 || !data.topics || typeof data.topics !== "object") {
       return { ok: false, message: "Invalid backup file format." };
     }
-    groups.forEach(g => {
-      if (Array.isArray(data.topics[g.storageKey])) {
-        saveTopics(g.storageKey, data.topics[g.storageKey]);
-      }
-    });
-    if (data.scheduleStartDate) {
-      localStorage.setItem(SCHEDULE_START_KEY, data.scheduleStartDate);
-    }
-    return { ok: true, message: "Backup restored successfully." };
+    return { ok: true, message: "Backup restored successfully.", data };
   } catch {
     return { ok: false, message: "Could not read backup file — it may be corrupted." };
   }

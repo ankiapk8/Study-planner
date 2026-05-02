@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: Auth
     description: Browser and mobile authentication endpoints.
+  - name: Topics
+    description: Topic CRUD endpoints.
 paths:
   /healthz:
     get:
@@ -92,6 +94,65 @@ paths:
       responses:
         '302':
           description: Redirect to the OIDC provider logout URL.
+  /topics:
+    get:
+      tags: [Topics]
+      operationId: getAllTopics
+      summary: Get all topics for the current user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Topics retrieved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllTopicsEnvelope'
+        '401':
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /topics/{storageKey}:
+    put:
+      tags: [Topics]
+      operationId: upsertTopics
+      summary: Replace all topics for a storage key
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+        - name: storageKey
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertTopicsRequest'
+      responses:
+        '200':
+          description: Topics saved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicsEnvelope'
+        '400':
+          description: Invalid request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /mobile-auth/token-exchange:
     post:
       tags: [Auth]
@@ -228,3 +289,60 @@ components:
       properties:
         error:
           type: string
+    Topic:
+      type: object
+      required: [id, name, subject, filesAndMedia, videoLink, universityLecturer, amboss, notes, status, difficultyLevel, priority, from]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        subject:
+          type: string
+        filesAndMedia:
+          type: string
+        videoLink:
+          type: string
+        universityLecturer:
+          type: string
+        amboss:
+          type: string
+        notes:
+          type: string
+        status:
+          type: string
+          enum: ['Not Started', 'In Progress', 'Done', 'Revised']
+        difficultyLevel:
+          type: string
+          enum: ['Easy', 'Medium', 'Hard']
+        priority:
+          type: string
+          enum: ['Low', 'Medium', 'High']
+        from:
+          type: string
+    AllTopicsEnvelope:
+      type: object
+      required: [topics]
+      properties:
+        topics:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/Topic'
+    TopicsEnvelope:
+      type: object
+      required: [topics]
+      properties:
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+    UpsertTopicsRequest:
+      type: object
+      required: [topics]
+      properties:
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'

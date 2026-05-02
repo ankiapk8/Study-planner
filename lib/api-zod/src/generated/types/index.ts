@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./allTopicsEnvelope";
+export * from "./allTopicsEnvelopeTopics";
 export * from "./authorizationSessionHeaderParameter";
 export * from "./authUser";
 export * from "./authUserEnvelope";
@@ -16,3 +18,9 @@ export * from "./healthStatus";
 export * from "./logoutSuccess";
 export * from "./mobileTokenExchangeRequest";
 export * from "./mobileTokenExchangeSuccess";
+export * from "./topic";
+export * from "./topicDifficultyLevel";
+export * from "./topicPriority";
+export * from "./topicsEnvelope";
+export * from "./topicStatus";
+export * from "./upsertTopicsRequest";

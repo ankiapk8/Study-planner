@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
-import { PlusCircle, Trash2, Download, BookOpen, Edit2, Check, FileText, Calendar, AlertCircle } from "lucide-react";
+import { useState, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { PlusCircle, Trash2, Download, Edit2, Check, FileText, Calendar, AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,11 +9,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import {
   Topic, Status, Difficulty, Priority,
-  DEFAULT_TOPIC, generateId, loadTopics, saveTopics,
+  DEFAULT_TOPIC, generateId,
   generateSubjectCSV, downloadCSV,
   STATUS_COLORS, PRIORITY_COLORS, DIFFICULTY_COLORS,
   NOTION_HEADERS,
 } from "@/lib/topics";
+import {
+  useGetAllTopics,
+  useUpsertTopics,
+  getGetAllTopicsQueryKey,
+} from "@workspace/api-client-react";
 
 interface TopicFormProps {
   initial: Partial<Topic>;
@@ -192,27 +198,43 @@ interface TopicManagerProps {
 }
 
 export default function TopicManager({ storageKey, subjectLabel, parentLabel, accentClass = "text-primary" }: TopicManagerProps) {
-  const [topics, setTopics] = useState<Topic[]>(() => loadTopics(storageKey));
+  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
 
-  useEffect(() => {
-    saveTopics(storageKey, topics);
-  }, [topics, storageKey]);
+  const { data: allTopicsData, isLoading } = useGetAllTopics();
+  const topics: Topic[] = (allTopicsData?.topics?.[storageKey] as Topic[] | undefined) ?? [];
+
+  const { mutate: upsertTopics, isPending: isSaving } = useUpsertTopics({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetAllTopicsQueryKey() });
+      },
+    },
+  });
+
+  const saveTopicsToServer = useCallback((updated: Topic[]) => {
+    upsertTopics({ storageKey, data: { topics: updated } });
+  }, [storageKey, upsertTopics]);
 
   const addTopic = (data: Omit<Topic, "id">) => {
-    setTopics(prev => [...prev, { ...data, id: generateId() }]);
+    const updated = [...topics, { ...data, id: generateId() }];
+    saveTopicsToServer(updated);
     setDialogOpen(false);
   };
 
   const editTopic = (data: Omit<Topic, "id">) => {
     if (!editingTopic) return;
-    setTopics(prev => prev.map(t => t.id === editingTopic.id ? { ...data, id: editingTopic.id } : t));
+    const updated = topics.map(t => t.id === editingTopic.id ? { ...data, id: editingTopic.id } : t);
+    saveTopicsToServer(updated);
     setDialogOpen(false);
     setEditingTopic(null);
   };
 
-  const deleteTopic = (id: string) => setTopics(prev => prev.filter(t => t.id !== id));
+  const deleteTopic = (id: string) => {
+    const updated = topics.filter(t => t.id !== id);
+    saveTopicsToServer(updated);
+  };
 
   const handleExport = () => {
     const csv = generateSubjectCSV(topics, subjectLabel, parentLabel);
@@ -223,6 +245,15 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
 
   const notStarted = topics.filter(t => t.status === "Not Started").length;
   const highPriority = topics.filter(t => t.priority === "High").length;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-14 text-muted-foreground gap-2">
+        <Loader2 className="w-5 h-5 animate-spin" />
+        <span className="text-sm">Loading topics…</span>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -242,7 +273,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
       </div>
 
       <div className="flex items-center gap-3 mb-4">
-        <Button onClick={() => { setEditingTopic(null); setDialogOpen(true); }} data-testid="button-add-topic">
+        <Button onClick={() => { setEditingTopic(null); setDialogOpen(true); }} data-testid="button-add-topic" disabled={isSaving}>
           <PlusCircle className="w-4 h-4 mr-2" />
           Add Topic
         </Button>
@@ -255,6 +286,12 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
           <Download className="w-4 h-4 mr-2" />
           Export CSV
         </Button>
+        {isSaving && (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Saving…
+          </span>
+        )}
       </div>
 
       {topics.length > 0 && (

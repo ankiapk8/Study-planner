@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useLocalStorageMigration } from "@/hooks/use-localStorage-migration";
 import AuthGate from "@/components/auth-gate";
 import WelcomeModal from "@/components/welcome-modal";
 import Home from "@/pages/home";
@@ -68,6 +69,7 @@ function Router() {
 
 function AppContent() {
   const { user } = useAuth();
+  useLocalStorageMigration(!!user);
   return (
     <>
       {user && <WelcomeModal user={user} />}

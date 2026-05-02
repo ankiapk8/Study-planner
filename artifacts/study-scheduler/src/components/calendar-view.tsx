@@ -1,9 +1,14 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority, type Status,
+  computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority, type Status, type Topic,
   getScheduleStartDate, setScheduleStartDate, getScheduleWindowDays, isoDate,
-  loadTopics, saveTopics,
 } from "@/lib/topics";
+import {
+  useGetAllTopics,
+  useUpsertTopics,
+  getGetAllTopicsQueryKey,
+} from "@workspace/api-client-react";
 import { CalendarDays, ImageDown, Loader2, X, CalendarClock, Download, Pencil, ExternalLink, Video, BookOpen, FileText, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -62,19 +67,33 @@ function ensureUrl(raw: string): string {
 }
 
 export default function CalendarView() {
+  const queryClient = useQueryClient();
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>("");
-  const [scheduleVersion, setScheduleVersion] = useState(0);
   const calendarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 50); return () => clearTimeout(t); }, []);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const schedule = useMemo(() => computeSchedule(ALL_SUBJECT_GROUPS, startDate), [startDate, scheduleVersion]);
+  const { data: allTopicsData } = useGetAllTopics();
+  const topicsMap = (allTopicsData?.topics ?? {}) as Record<string, Topic[]>;
+
+  const { mutate: upsertTopics } = useUpsertTopics({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetAllTopicsQueryKey() });
+      },
+    },
+  });
+
+  const schedule = useMemo(
+    () => computeSchedule(ALL_SUBJECT_GROUPS, topicsMap, startDate),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [startDate, allTopicsData],
+  );
 
   const byDay = useMemo(() => {
     const map = new Map<number, ScheduledItem[]>();
@@ -96,11 +115,10 @@ export default function CalendarView() {
   };
 
   const handleTopicEdit = useCallback((storageKey: string, topicId: string, changes: Partial<{ priority: Priority; status: Status }>) => {
-    const topics = loadTopics(storageKey);
+    const topics = (topicsMap[storageKey] ?? []) as Topic[];
     const updated = topics.map(t => t.id === topicId ? { ...t, ...changes } : t);
-    saveTopics(storageKey, updated);
-    setScheduleVersion(v => v + 1);
-  }, []);
+    upsertTopics({ storageKey, data: { topics: updated } });
+  }, [topicsMap, upsertTopics]);
 
   const month = startDate.getMonth();
   const year = startDate.getFullYear();

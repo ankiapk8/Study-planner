@@ -1,5 +1,5 @@
 import { useLocation } from "wouter";
-import { loadTopics } from "@/lib/topics";
+import { useGetAllTopics } from "@workspace/api-client-react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -13,7 +13,9 @@ const SUB_TOPICS = [
 
 export default function SubMedicine() {
   const [, setLocation] = useLocation();
-  const total = SUB_TOPICS.reduce((sum, s) => sum + loadTopics(s.key).length, 0);
+  const { data } = useGetAllTopics();
+  const topicsMap = data?.topics ?? {};
+  const total = SUB_TOPICS.reduce((sum, s) => sum + (topicsMap[s.key]?.length ?? 0), 0);
 
   return (
     <div className="min-h-screen bg-background">
@@ -32,7 +34,7 @@ export default function SubMedicine() {
 
         <div className="grid grid-cols-1 gap-4">
           {SUB_TOPICS.map(sub => {
-            const count = loadTopics(sub.key).length;
+            const count = topicsMap[sub.key]?.length ?? 0;
             return (
               <button
                 key={sub.key}

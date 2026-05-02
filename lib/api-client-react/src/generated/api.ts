@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AllTopicsEnvelope,
   AuthUserEnvelope,
   BeginBrowserLoginParams,
   ErrorEnvelope,
@@ -25,6 +26,8 @@ import type {
   LogoutSuccess,
   MobileTokenExchangeRequest,
   MobileTokenExchangeSuccess,
+  TopicsEnvelope,
+  UpsertTopicsRequest,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -461,6 +464,168 @@ export function useLogoutBrowserSession<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Get all topics for the current user
+ */
+export const getGetAllTopicsUrl = () => {
+  return `/api/topics`;
+};
+
+export const getAllTopics = async (
+  options?: RequestInit,
+): Promise<AllTopicsEnvelope> => {
+  return customFetch<AllTopicsEnvelope>(getGetAllTopicsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAllTopicsQueryKey = () => {
+  return [`/api/topics`] as const;
+};
+
+export const getGetAllTopicsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAllTopics>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAllTopics>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAllTopicsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAllTopics>>> = ({
+    signal,
+  }) => getAllTopics({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAllTopics>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAllTopicsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAllTopics>>
+>;
+export type GetAllTopicsQueryError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Get all topics for the current user
+ */
+
+export function useGetAllTopics<
+  TData = Awaited<ReturnType<typeof getAllTopics>>,
+  TError = ErrorType<ErrorEnvelope>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAllTopics>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAllTopicsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Replace all topics for a storage key
+ */
+export const getUpsertTopicsUrl = (storageKey: string) => {
+  return `/api/topics/${storageKey}`;
+};
+
+export const upsertTopics = async (
+  storageKey: string,
+  upsertTopicsRequest: UpsertTopicsRequest,
+  options?: RequestInit,
+): Promise<TopicsEnvelope> => {
+  return customFetch<TopicsEnvelope>(getUpsertTopicsUrl(storageKey), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(upsertTopicsRequest),
+  });
+};
+
+export const getUpsertTopicsMutationOptions = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertTopics>>,
+    TError,
+    { storageKey: string; data: BodyType<UpsertTopicsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upsertTopics>>,
+  TError,
+  { storageKey: string; data: BodyType<UpsertTopicsRequest> },
+  TContext
+> => {
+  const mutationKey = ["upsertTopics"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upsertTopics>>,
+    { storageKey: string; data: BodyType<UpsertTopicsRequest> }
+  > = (props) => {
+    const { storageKey, data } = props ?? {};
+
+    return upsertTopics(storageKey, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpsertTopicsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upsertTopics>>
+>;
+export type UpsertTopicsMutationBody = BodyType<UpsertTopicsRequest>;
+export type UpsertTopicsMutationError = ErrorType<ErrorEnvelope>;
+
+/**
+ * @summary Replace all topics for a storage key
+ */
+export const useUpsertTopics = <
+  TError = ErrorType<ErrorEnvelope>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertTopics>>,
+    TError,
+    { storageKey: string; data: BodyType<UpsertTopicsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upsertTopics>>,
+  TError,
+  { storageKey: string; data: BodyType<UpsertTopicsRequest> },
+  TContext
+> => {
+  return useMutation(getUpsertTopicsMutationOptions(options));
+};
 
 /**
  * @summary Exchange a mobile OIDC code for a session token

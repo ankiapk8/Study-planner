@@ -15,7 +15,8 @@ A multi-level study scheduling web app for medical students. Allows topic manage
 - Per-subject topic management with add/edit/delete
 - Fields match Notion template: Topic Name, Files & Media, Video Link, University Lecturer, Amboss, First Study Date, Second Study Date, Notes, Status, Difficulty Level, Priority, From
 - CSV export with 1-month schedule (April 2026), First Study Date spread across 30 days, Second Study Date = +14 days (spaced repetition)
-- Data persisted in localStorage per subject key
+- Data persisted server-side in PostgreSQL, associated with the logged-in user's ID
+- Import/export backup flow still works (downloads/uploads JSON file)
 
 # Workspace
 

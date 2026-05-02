@@ -1,9 +1,9 @@
 import { useState, useMemo, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useQueryClient } from "@tanstack/react-query";
 import CalendarView from "@/components/calendar-view";
 import {
-  loadTopics,
   generateAllSubjectsCSV,
   generateSeparatedCSVs,
   downloadCSV,
@@ -17,6 +17,11 @@ import {
   type SubjectGroup,
   type Topic,
 } from "@/lib/topics";
+import {
+  useGetAllTopics,
+  useUpsertTopics,
+  getGetAllTopicsQueryKey,
+} from "@workspace/api-client-react";
 import {
   BookOpen, ChevronRight, ChevronDown, Download, FileSpreadsheet, CheckCircle2, Files,
   Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
@@ -112,9 +117,21 @@ export default function Home() {
   const [exportSepState, setExportSepState] = useState<ExportMode>("idle");
   const [downloadProgress, setDownloadProgress] = useState<string[]>([]);
   const { user, logout } = useAuth();
+  const queryClient = useQueryClient();
+
+  const { data: allTopicsData } = useGetAllTopics();
+  const topicsMap = (allTopicsData?.topics ?? {}) as Record<string, Topic[]>;
+
+  const { mutate: upsertTopics } = useUpsertTopics({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetAllTopicsQueryKey() });
+      },
+    },
+  });
 
   const allTopics: Topic[] = useMemo(() =>
-    SUBJECTS.flatMap(s => s.keys.flatMap(k => loadTopics(k))), []);
+    SUBJECTS.flatMap(s => s.keys.flatMap(k => topicsMap[k] ?? [])), [topicsMap]);
 
   const totalTopics = allTopics.length;
 
@@ -130,8 +147,8 @@ export default function Home() {
 
   const subjectCounts = useMemo(() => SUBJECTS.map(s => ({
     ...s,
-    count: s.keys.reduce((sum, k) => sum + loadTopics(k).length, 0),
-  })), []);
+    count: s.keys.reduce((sum, k) => sum + (topicsMap[k]?.length ?? 0), 0),
+  })), [topicsMap]);
 
   const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
   const [calendarKey, setCalendarKey] = useState(0);
@@ -148,7 +165,7 @@ export default function Home() {
   }, []);
 
   const handleExportAll = () => {
-    const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS);
+    const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS, topicsMap);
     if (!csv) return;
     downloadCSV(csv, `final-year-revision-schedule.csv`);
     setExportAllState("done");
@@ -156,7 +173,7 @@ export default function Home() {
   };
 
   const handleExportSeparated = async () => {
-    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS);
+    const files = generateSeparatedCSVs(ALL_SUBJECT_GROUPS, topicsMap);
     if (files.length === 0) return;
     setExportSepState("downloading");
     setDownloadProgress(files.map(f => f.parentLabel));
@@ -167,23 +184,53 @@ export default function Home() {
 
   const importRef = useRef<HTMLInputElement>(null);
   const [importStatus, setImportStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   const [dashOpen, setDashOpen] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
 
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const json = ev.target?.result as string;
-      const result = importBackup(json, ALL_SUBJECT_GROUPS);
-      setImportStatus(result);
-      if (result.ok) setTimeout(() => window.location.reload(), 1200);
-    };
-    reader.readAsText(file);
     e.target.value = "";
+
+    const json = await file.text();
+    const result = importBackup(json);
+
+    if (!result.ok || !result.data) {
+      setImportStatus({ ok: false, message: result.message });
+      return;
+    }
+
+    setIsImporting(true);
+    setImportStatus(null);
+
+    try {
+      const entries = Object.entries(result.data.topics);
+      await Promise.all(
+        entries.map(([storageKey, topics]) =>
+          new Promise<void>((resolve, reject) => {
+            upsertTopics(
+              { storageKey, data: { topics: topics as Topic[] } },
+              { onSuccess: () => resolve(), onError: reject },
+            );
+          }),
+        ),
+      );
+
+      if (result.data.scheduleStartDate) {
+        localStorage.setItem("schedule-start-date", result.data.scheduleStartDate);
+      }
+
+      queryClient.invalidateQueries({ queryKey: getGetAllTopicsQueryKey() });
+      setImportStatus({ ok: true, message: "Backup restored successfully." });
+      setTimeout(() => window.location.reload(), 1200);
+    } catch {
+      setImportStatus({ ok: false, message: "Failed to restore backup. Please try again." });
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   return (
@@ -502,7 +549,7 @@ export default function Home() {
               <p className="text-xs text-muted-foreground mb-3">
                 Downloads all your topics and schedule settings as a <code>.json</code> file. Store it safely.
               </p>
-              <Button size="sm" onClick={() => exportBackup(ALL_SUBJECT_GROUPS)} className="w-full gap-2" disabled={totalTopics === 0}>
+              <Button size="sm" onClick={() => exportBackup(ALL_SUBJECT_GROUPS, topicsMap)} className="w-full gap-2" disabled={totalTopics === 0}>
                 <HardDriveDownload className="w-4 h-4" /> Download Backup
               </Button>
               {totalTopics === 0 && (
@@ -526,8 +573,10 @@ export default function Home() {
                 className="hidden"
                 onChange={handleImportFile}
               />
-              <Button size="sm" variant="outline" onClick={() => importRef.current?.click()} className="w-full gap-2">
-                <HardDriveUpload className="w-4 h-4" /> Choose Backup File
+              <Button size="sm" variant="outline" onClick={() => importRef.current?.click()} className="w-full gap-2" disabled={isImporting}>
+                {isImporting
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Restoring…</>
+                  : <><HardDriveUpload className="w-4 h-4" /> Choose Backup File</>}
               </Button>
               {importStatus && (
                 <div className={`mt-2 flex items-center gap-1.5 text-xs rounded p-1.5 ${

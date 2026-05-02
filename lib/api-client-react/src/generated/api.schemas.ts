@@ -51,6 +51,61 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+export type TopicStatus = (typeof TopicStatus)[keyof typeof TopicStatus];
+
+export const TopicStatus = {
+  Not_Started: "Not Started",
+  In_Progress: "In Progress",
+  Done: "Done",
+  Revised: "Revised",
+} as const;
+
+export type TopicDifficultyLevel =
+  (typeof TopicDifficultyLevel)[keyof typeof TopicDifficultyLevel];
+
+export const TopicDifficultyLevel = {
+  Easy: "Easy",
+  Medium: "Medium",
+  Hard: "Hard",
+} as const;
+
+export type TopicPriority = (typeof TopicPriority)[keyof typeof TopicPriority];
+
+export const TopicPriority = {
+  Low: "Low",
+  Medium: "Medium",
+  High: "High",
+} as const;
+
+export interface Topic {
+  id: string;
+  name: string;
+  subject: string;
+  filesAndMedia: string;
+  videoLink: string;
+  universityLecturer: string;
+  amboss: string;
+  notes: string;
+  status: TopicStatus;
+  difficultyLevel: TopicDifficultyLevel;
+  priority: TopicPriority;
+  from: string;
+}
+
+export type AllTopicsEnvelopeTopics = { [key: string]: Topic[] };
+
+export interface AllTopicsEnvelope {
+  topics: AllTopicsEnvelopeTopics;
+}
+
+export interface TopicsEnvelope {
+  topics: Topic[];
+}
+
+export interface UpsertTopicsRequest {
+  topics: Topic[];
+}
+
 /**
  * Opaque session token — `Bearer <sid>`.
  */

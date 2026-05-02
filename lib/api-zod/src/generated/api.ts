@@ -70,6 +70,90 @@ export const LogoutBrowserSessionHeader = zod.object({
 });
 
 /**
+ * @summary Get all topics for the current user
+ */
+export const GetAllTopicsHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — `Bearer <sid>`."),
+});
+
+export const GetAllTopicsResponse = zod.object({
+  topics: zod.record(
+    zod.string(),
+    zod.array(
+      zod.object({
+        id: zod.string(),
+        name: zod.string(),
+        subject: zod.string(),
+        filesAndMedia: zod.string(),
+        videoLink: zod.string(),
+        universityLecturer: zod.string(),
+        amboss: zod.string(),
+        notes: zod.string(),
+        status: zod.enum(["Not Started", "In Progress", "Done", "Revised"]),
+        difficultyLevel: zod.enum(["Easy", "Medium", "Hard"]),
+        priority: zod.enum(["Low", "Medium", "High"]),
+        from: zod.string(),
+      }),
+    ),
+  ),
+});
+
+/**
+ * @summary Replace all topics for a storage key
+ */
+export const UpsertTopicsParams = zod.object({
+  storageKey: zod.coerce.string(),
+});
+
+export const UpsertTopicsHeader = zod.object({
+  Authorization: zod
+    .string()
+    .optional()
+    .describe("Opaque session token — `Bearer <sid>`."),
+});
+
+export const UpsertTopicsBody = zod.object({
+  topics: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      subject: zod.string(),
+      filesAndMedia: zod.string(),
+      videoLink: zod.string(),
+      universityLecturer: zod.string(),
+      amboss: zod.string(),
+      notes: zod.string(),
+      status: zod.enum(["Not Started", "In Progress", "Done", "Revised"]),
+      difficultyLevel: zod.enum(["Easy", "Medium", "Hard"]),
+      priority: zod.enum(["Low", "Medium", "High"]),
+      from: zod.string(),
+    }),
+  ),
+});
+
+export const UpsertTopicsResponse = zod.object({
+  topics: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      subject: zod.string(),
+      filesAndMedia: zod.string(),
+      videoLink: zod.string(),
+      universityLecturer: zod.string(),
+      amboss: zod.string(),
+      notes: zod.string(),
+      status: zod.enum(["Not Started", "In Progress", "Done", "Revised"]),
+      difficultyLevel: zod.enum(["Easy", "Medium", "Hard"]),
+      priority: zod.enum(["Low", "Medium", "High"]),
+      from: zod.string(),
+    }),
+  ),
+});
+
+/**
  * @summary Exchange a mobile OIDC code for a session token
  */
 
