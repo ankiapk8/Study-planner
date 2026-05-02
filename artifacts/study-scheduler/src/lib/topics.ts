@@ -57,7 +57,7 @@ export function getScheduleStartDate(): Date {
       if (!isNaN(d.getTime())) return d;
     }
   } catch {}
-  return new Date(2026, 3, 2);
+  return new Date();
 }
 
 export function setScheduleStartDate(date: Date): void {
@@ -428,7 +428,7 @@ export function generateSeparatedCSVs(groups: SubjectGroup[]): SeparatedCSV[] {
     );
 
     result.push({
-      filename: `${group.subjectLabel.toLowerCase().replace(/\s/g, "-")}-april-2026.csv`,
+      filename: `${group.subjectLabel.toLowerCase().replace(/\s/g, "-")}-${start.toLocaleDateString("en-US", { month: "long", year: "numeric" }).toLowerCase().replace(/\s/g, "-")}.csv`,
       csv: [csvRow(NOTION_HEADERS), ...rows].join("\n"),
       parentLabel: group.subjectLabel,
       topicCount: entries.length,

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import CalendarView from "@/components/calendar-view";
@@ -12,6 +12,8 @@ import {
   importBackup,
   ALL_SUBJECT_GROUPS,
   getScheduleStartDate,
+  setScheduleStartDate,
+  isoDate,
   type SubjectGroup,
   type Topic,
 } from "@/lib/topics";
@@ -131,9 +133,19 @@ export default function Home() {
     count: s.keys.reduce((sum, k) => sum + loadTopics(k).length, 0),
   })), []);
 
-  const startDate = useMemo(() => getScheduleStartDate(), []);
+  const [startDate, setStartDateState] = useState<Date>(() => getScheduleStartDate());
+  const [calendarKey, setCalendarKey] = useState(0);
   const startLabel = startDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   const monthLabel = startDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const handleStartDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.value) return;
+    const [y, m, d] = e.target.value.split("-").map(Number);
+    const newDate = new Date(y, m - 1, d);
+    setScheduleStartDate(newDate);
+    setStartDateState(newDate);
+    setCalendarKey(k => k + 1);
+  }, []);
 
   const handleExportAll = () => {
     const csv = generateAllSubjectsCSV(ALL_SUBJECT_GROUPS);
@@ -215,17 +227,29 @@ export default function Home() {
 
         {/* ─── Dashboard ─────────────────────────────────────────────────── */}
         <div className="mb-6 rounded-xl border border-border bg-white shadow-sm overflow-hidden">
-          <button
-            onClick={() => setDashOpen(o => !o)}
-            className="w-full px-5 py-3 border-b border-border flex items-center gap-2 hover:bg-muted/30 transition-colors text-left"
-          >
-            <BarChart3 className="w-4 h-4 text-primary" />
-            <h2 className="font-semibold text-sm text-foreground">Dashboard</h2>
-            <span className="ml-auto flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">{monthLabel} Revision</span>
-              <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-300 ${dashOpen ? "rotate-180" : ""}`} />
-            </span>
-          </button>
+          <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+            <button
+              onClick={() => setDashOpen(o => !o)}
+              className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-70 transition-opacity text-left"
+            >
+              <BarChart3 className="w-4 h-4 text-primary shrink-0" />
+              <h2 className="font-semibold text-sm text-foreground">Dashboard</h2>
+            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <label htmlFor="start-date-picker" className="text-xs text-muted-foreground hidden sm:block">Start:</label>
+              <input
+                id="start-date-picker"
+                type="date"
+                value={isoDate(startDate)}
+                onChange={handleStartDateChange}
+                className="text-xs border border-border rounded-md px-2 py-1 bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer"
+              />
+              <ChevronDown
+                onClick={() => setDashOpen(o => !o)}
+                className={`w-4 h-4 text-muted-foreground transition-transform duration-300 cursor-pointer ${dashOpen ? "rotate-180" : ""}`}
+              />
+            </div>
+          </div>
 
           <div style={{ gridTemplateRows: dashOpen ? "1fr" : "0fr" }} className="grid transition-[grid-template-rows] duration-300 ease-in-out">
             <div className="overflow-hidden">
@@ -523,7 +547,7 @@ export default function Home() {
 
         {/* Calendar */}
         <div className="mb-6">
-          <CalendarView />
+          <CalendarView key={calendarKey} />
         </div>
 
         {/* Subjects */}
