@@ -375,6 +375,11 @@ components:
           enum: ['Low', 'Medium', 'High']
         from:
           type: string
+        estimatedMinutes:
+          type: integer
+          minimum: 0
+          maximum: 300
+          default: 0
     AllTopicsEnvelope:
       type: object
       required: [topics]

@@ -79,6 +79,10 @@ export const GetAllTopicsHeader = zod.object({
     .describe("Opaque session token — `Bearer <sid>`."),
 });
 
+export const getAllTopicsResponseTopicsItemEstimatedMinutesDefault = 0;
+export const getAllTopicsResponseTopicsItemEstimatedMinutesMin = 0;
+export const getAllTopicsResponseTopicsItemEstimatedMinutesMax = 300;
+
 export const GetAllTopicsResponse = zod.object({
   topics: zod.record(
     zod.string(),
@@ -96,6 +100,11 @@ export const GetAllTopicsResponse = zod.object({
         difficultyLevel: zod.enum(["Easy", "Medium", "Hard"]),
         priority: zod.enum(["Low", "Medium", "High"]),
         from: zod.string(),
+        estimatedMinutes: zod
+          .number()
+          .min(getAllTopicsResponseTopicsItemEstimatedMinutesMin)
+          .max(getAllTopicsResponseTopicsItemEstimatedMinutesMax)
+          .default(getAllTopicsResponseTopicsItemEstimatedMinutesDefault),
       }),
     ),
   ),
@@ -115,6 +124,10 @@ export const UpsertTopicsHeader = zod.object({
     .describe("Opaque session token — `Bearer <sid>`."),
 });
 
+export const upsertTopicsBodyTopicsItemEstimatedMinutesDefault = 0;
+export const upsertTopicsBodyTopicsItemEstimatedMinutesMin = 0;
+export const upsertTopicsBodyTopicsItemEstimatedMinutesMax = 300;
+
 export const UpsertTopicsBody = zod.object({
   topics: zod.array(
     zod.object({
@@ -130,9 +143,18 @@ export const UpsertTopicsBody = zod.object({
       difficultyLevel: zod.enum(["Easy", "Medium", "Hard"]),
       priority: zod.enum(["Low", "Medium", "High"]),
       from: zod.string(),
+      estimatedMinutes: zod
+        .number()
+        .min(upsertTopicsBodyTopicsItemEstimatedMinutesMin)
+        .max(upsertTopicsBodyTopicsItemEstimatedMinutesMax)
+        .default(upsertTopicsBodyTopicsItemEstimatedMinutesDefault),
     }),
   ),
 });
+
+export const upsertTopicsResponseTopicsItemEstimatedMinutesDefault = 0;
+export const upsertTopicsResponseTopicsItemEstimatedMinutesMin = 0;
+export const upsertTopicsResponseTopicsItemEstimatedMinutesMax = 300;
 
 export const UpsertTopicsResponse = zod.object({
   topics: zod.array(
@@ -149,6 +171,11 @@ export const UpsertTopicsResponse = zod.object({
       difficultyLevel: zod.enum(["Easy", "Medium", "Hard"]),
       priority: zod.enum(["Low", "Medium", "High"]),
       from: zod.string(),
+      estimatedMinutes: zod
+        .number()
+        .min(upsertTopicsResponseTopicsItemEstimatedMinutesMin)
+        .max(upsertTopicsResponseTopicsItemEstimatedMinutesMax)
+        .default(upsertTopicsResponseTopicsItemEstimatedMinutesDefault),
     }),
   ),
 });

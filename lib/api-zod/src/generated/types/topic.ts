@@ -22,4 +22,9 @@ export interface Topic {
   difficultyLevel: TopicDifficultyLevel;
   priority: TopicPriority;
   from: string;
+  /**
+   * @minimum 0
+   * @maximum 300
+   */
+  estimatedMinutes?: number;
 }

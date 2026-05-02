@@ -124,10 +124,9 @@ function pct(a: number, b: number) {
 }
 
 function fmtMins(mins: number): string {
-  if (mins <= 0) return "0m";
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ""}` : `${m}m`;
+  const h = Math.floor(Math.max(0, mins) / 60);
+  const m = Math.max(0, mins) % 60;
+  return `${h}h ${m}m`;
 }
 
 const SPACING_OPTIONS = [7, 10, 14, 21, 30];
@@ -673,9 +672,6 @@ export default function Home() {
                           <span className="text-sm">{s.icon}</span>
                           <span className="text-xs font-medium text-foreground">{s.label}</span>
                           <span className="text-[11px] text-muted-foreground">({s.count})</span>
-                          {s.remainingMins > 0 && (
-                            <span className="text-[11px] text-violet-600 font-medium">· {fmtMins(s.remainingMins)} left</span>
-                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -710,18 +706,24 @@ export default function Home() {
                           />
                         )}
                       </div>
-                      <div className="flex gap-2.5 mt-1 flex-wrap">
-                        {[
-                          { label: "Not Started", val: s.notStarted, color: "bg-slate-300" },
-                          { label: "In Progress", val: s.inProgress, color: "bg-amber-400" },
-                          { label: "Done", val: s.done, color: "bg-emerald-400" },
-                          { label: "Revised", val: s.revised, color: "bg-green-600" },
-                        ].filter(st => st.val > 0).map(st => (
-                          <span key={st.label} className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <span className={`w-1.5 h-1.5 rounded-full ${st.color}`} />
-                            {st.label} ({st.val})
-                          </span>
-                        ))}
+                      <div className="flex items-center justify-between mt-1 flex-wrap gap-x-2">
+                        <div className="flex gap-2.5 flex-wrap">
+                          {[
+                            { label: "Not Started", val: s.notStarted, color: "bg-slate-300" },
+                            { label: "In Progress", val: s.inProgress, color: "bg-amber-400" },
+                            { label: "Done", val: s.done, color: "bg-emerald-400" },
+                            { label: "Revised", val: s.revised, color: "bg-green-600" },
+                          ].filter(st => st.val > 0).map(st => (
+                            <span key={st.label} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                              <span className={`w-1.5 h-1.5 rounded-full ${st.color}`} />
+                              {st.label} ({st.val})
+                            </span>
+                          ))}
+                        </div>
+                        <span className="flex items-center gap-1 text-[10px] text-violet-600 font-medium shrink-0">
+                          <Clock className="w-3 h-3" />
+                          Time Remaining: {fmtMins(s.remainingMins)}
+                        </span>
                       </div>
                     </div>
                   ))}
