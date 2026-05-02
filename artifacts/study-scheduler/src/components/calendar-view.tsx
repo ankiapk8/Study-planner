@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   computeSchedule, ALL_SUBJECT_GROUPS, type ScheduledItem, type Priority, type Status, type Topic,
@@ -102,6 +102,8 @@ export default function CalendarView({ initialStartDate, initialEndDate, onRange
   const [fileName, setFileName] = useState<string>("");
   const calendarRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
+  const monthPickerRef = useRef<HTMLDivElement>(null);
+  const [visibleMonthKey, setVisibleMonthKey] = useState<string>("");
 
   const today = useMemo(() => {
     const d = new Date();
@@ -141,6 +143,36 @@ export default function CalendarView({ initialStartDate, initialEndDate, onRange
   }, [schedule]);
 
   const allMonths = useMemo(() => getMonthsBetween(startDate, endDate), [startDate, endDate]);
+
+  useLayoutEffect(() => {
+    if (allMonths.length <= 1) return;
+    const observers: IntersectionObserver[] = [];
+    const ratios = new Map<string, number>();
+    allMonths.forEach(({ year, month }) => {
+      const key = `${year}-${month}`;
+      const el = document.getElementById(`month-${year}-${month}`);
+      if (!el) return;
+      const obs = new IntersectionObserver(
+        ([entry]) => {
+          ratios.set(key, entry.intersectionRatio);
+          let best = "";
+          let bestRatio = -1;
+          ratios.forEach((r, k) => { if (r > bestRatio) { bestRatio = r; best = k; } });
+          setVisibleMonthKey(best);
+        },
+        { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1.0] },
+      );
+      obs.observe(el);
+      observers.push(obs);
+    });
+    return () => observers.forEach(o => o.disconnect());
+  }, [allMonths]);
+
+  const handleJumpToMonth = useCallback((year: number, month: number) => {
+    const el = document.getElementById(`month-${year}-${month}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.value) return;
@@ -446,6 +478,33 @@ export default function CalendarView({ initialStartDate, initialEndDate, onRange
           </Button>
         </div>
       </div>
+
+      {/* Month picker strip — only shown when schedule spans multiple months */}
+      {allMonths.length > 1 && (
+        <div
+          ref={monthPickerRef}
+          className="sticky top-0 z-10 border-b border-border bg-white/95 backdrop-blur-sm px-3 py-2 flex gap-1 overflow-x-auto scrollbar-none"
+        >
+          {allMonths.map(({ year, month }) => {
+            const key = `${year}-${month}`;
+            const isActive = visibleMonthKey === key;
+            return (
+              <button
+                key={key}
+                onClick={() => handleJumpToMonth(year, month)}
+                className={[
+                  "shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/60",
+                ].join(" ")}
+              >
+                {MONTH_NAMES[month].slice(0, 3)} {year !== allMonths[0].year ? year : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Capturable calendar area — all months stacked */}
       <div ref={calendarRef} className="p-3 bg-white">
