@@ -617,7 +617,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-white border border-border rounded-xl shadow-xl px-4 py-3 flex items-center gap-3 flex-wrap max-w-lg w-[calc(100%-2rem)]">
+        <div className="fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-40 bg-white border border-border rounded-xl shadow-xl px-4 py-3 flex items-center gap-3 flex-wrap max-w-lg w-[calc(100%-2rem)]">
           <span className="text-xs font-semibold text-foreground shrink-0">{selectedIds.size} selected</span>
 
           <Select onValueChange={v => applyBulkStatus(v as Status)} disabled={isSaving}>
