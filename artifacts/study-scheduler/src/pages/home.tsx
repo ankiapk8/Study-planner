@@ -164,6 +164,11 @@ export default function Home() {
   const revised = useMemo(() => allTopics.filter(t => t.status === "Revised").length, [allTopics]);
   const completed = done + revised;
 
+  const totalRemainingMins = useMemo(() =>
+    allTopics.filter(t => t.status === "Not Started" || t.status === "In Progress")
+      .reduce((sum, t) => sum + (t.estimatedMinutes ?? 0), 0),
+  [allTopics]);
+
   const subjectCounts = useMemo(() => SUBJECTS.map(s => {
     const topics = s.keys.flatMap(k => topicsMap[k] ?? []);
     const count = topics.length;
@@ -590,13 +595,13 @@ export default function Home() {
                   <p className="text-[11px] text-muted-foreground">Done + Revised</p>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
                   <div className="flex items-center gap-1.5 mb-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-500" />
-                    <span className="text-xs text-muted-foreground font-medium">Not Started</span>
+                    <Clock className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="text-xs text-muted-foreground font-medium">Time Remaining</span>
                   </div>
-                  <p className="text-2xl font-bold text-slate-600">{notStarted}</p>
-                  <p className="text-[11px] text-muted-foreground">{pct(notStarted, totalTopics)}% remaining</p>
+                  <p className="text-2xl font-bold text-blue-600">{fmtMins(totalRemainingMins)}</p>
+                  <p className="text-[11px] text-muted-foreground">Not Started + In Progress</p>
                 </div>
               </div>
 
