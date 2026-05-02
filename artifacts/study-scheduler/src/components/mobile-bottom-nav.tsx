@@ -1,67 +1,87 @@
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Home, CalendarDays, BookOpen, Settings } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Home, CalendarDays, BookOpen } from "lucide-react";
 
-const NAV_ITEMS = [
-  { label: "Home", icon: Home, path: "/" },
-  { label: "Schedule", icon: CalendarDays, path: "/#calendar" },
-  { label: "Subjects", icon: BookOpen, path: "/#subjects" },
-  { label: "Settings", icon: Settings, path: "/settings" },
-];
+type Tab = "home" | "calendar" | "subjects";
 
-const SUBJECT_PATHS = [
-  "/sub-medicine", "/sub-surgery", "/gynecology", "/psychiatric", "/pediatric",
-  "/sub-medicine/dermatology", "/sub-medicine/family", "/sub-medicine/emergency",
-  "/sub-medicine/forensic", "/sub-medicine/radiology",
-  "/sub-surgery/ent", "/sub-surgery/ophthalmology", "/sub-surgery/orthopedic",
-  "/sub-surgery/neurosurgery", "/sub-surgery/urology",
-  "/gynecology/gynecology", "/gynecology/obstetric",
-];
+function getActiveTab(): Tab {
+  const calendarEl = document.querySelector("[data-calendar-section]");
+  const subjectsEl = document.querySelector("[data-subjects-section]");
+  const scrollY = window.scrollY;
+  const threshold = 120;
+
+  if (subjectsEl) {
+    const top = subjectsEl.getBoundingClientRect().top + scrollY - threshold;
+    if (scrollY >= top) return "subjects";
+  }
+  if (calendarEl) {
+    const top = calendarEl.getBoundingClientRect().top + scrollY - threshold;
+    if (scrollY >= top) return "calendar";
+  }
+  return "home";
+}
 
 export default function MobileBottomNav() {
-  const [location, setLocation] = useLocation();
+  const isMobile = useIsMobile();
+  const [location] = useLocation();
+  const [activeTab, setActiveTab] = useState<Tab>("home");
 
-  const activeLabel = (() => {
-    if (location === "/settings") return "Settings";
-    if (location === "/" || location === "") return "Home";
-    if (SUBJECT_PATHS.includes(location)) return "Subjects";
-    return "Home";
-  })();
+  useEffect(() => {
+    if (!isMobile || location !== "/") return;
+    const onScroll = () => setActiveTab(getActiveTab());
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isMobile, location]);
+
+  if (!isMobile || location !== "/") return null;
+
+  const tabs: { id: Tab; label: string; icon: typeof Home; action: () => void }[] = [
+    {
+      id: "home",
+      label: "Home",
+      icon: Home,
+      action: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+    },
+    {
+      id: "calendar",
+      label: "Calendar",
+      icon: CalendarDays,
+      action: () =>
+        document
+          .querySelector("[data-calendar-section]")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    },
+    {
+      id: "subjects",
+      label: "Subjects",
+      icon: BookOpen,
+      action: () =>
+        document
+          .querySelector("[data-subjects-section]")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    },
+  ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 sm:hidden bg-white/95 backdrop-blur-md border-t border-border safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-border">
       <div className="flex items-stretch h-14">
-        {NAV_ITEMS.map(({ label, icon: Icon, path }) => {
-          const isActive = activeLabel === label;
-          const handleClick = () => {
-            if (path === "/#calendar") {
-              setLocation("/");
-              setTimeout(() => {
-                document.querySelector("[data-calendar-section]")?.scrollIntoView({ behavior: "smooth" });
-              }, 100);
-            } else if (path === "/#subjects") {
-              setLocation("/");
-              setTimeout(() => {
-                document.querySelector("[data-subjects-section]")?.scrollIntoView({ behavior: "smooth" });
-              }, 100);
-            } else {
-              setLocation(path);
-            }
-          };
-
+        {tabs.map(({ id, label, icon: Icon, action }) => {
+          const isActive = activeTab === id;
           return (
             <button
-              key={label}
-              onClick={handleClick}
+              key={id}
+              onClick={action}
               className={[
                 "flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors duration-150",
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
               ].join(" ")}
             >
               <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
-              <span className={`text-[10px] font-${isActive ? "semibold" : "medium"} leading-none`}>{label}</span>
-              {isActive && (
-                <span className="absolute top-0 h-0.5 w-8 bg-primary rounded-b-full" style={{ marginTop: 0 }} />
-              )}
+              <span className={`text-[10px] leading-none ${isActive ? "font-semibold" : "font-medium"}`}>
+                {label}
+              </span>
             </button>
           );
         })}

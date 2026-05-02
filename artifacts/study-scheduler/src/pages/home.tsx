@@ -835,12 +835,12 @@ export default function Home() {
         </div>
 
         {/* Calendar */}
-        <div className="mb-6">
+        <div className="mb-6" data-calendar-section>
           <CalendarView key={calendarKey} />
         </div>
 
         {/* Subjects */}
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Subjects</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3" data-subjects-section>Subjects</h2>
         <div className="grid grid-cols-1 gap-3">
           {SUBJECTS.map(subject => {
             const sc = subjectCounts.find(s => s.label === subject.label);
