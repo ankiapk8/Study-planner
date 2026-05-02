@@ -13,12 +13,26 @@ import {
   generateSubjectCSV, downloadCSV,
   STATUS_COLORS, PRIORITY_COLORS, DIFFICULTY_COLORS,
   NOTION_HEADERS,
+  getScheduleStartDate, getScheduleEndDate,
 } from "@/lib/topics";
 import {
   useGetAllTopics,
   useUpsertTopics,
   getGetAllTopicsQueryKey,
 } from "@workspace/api-client-react";
+
+const STATUS_CYCLE: Status[] = ["Not Started", "In Progress", "Done", "Revised"];
+const PRIORITY_CYCLE: Priority[] = ["High", "Medium", "Low"];
+
+function cycleStatus(current: Status): Status {
+  const idx = STATUS_CYCLE.indexOf(current);
+  return STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+}
+
+function cyclePriority(current: Priority): Priority {
+  const idx = PRIORITY_CYCLE.indexOf(current);
+  return PRIORITY_CYCLE[(idx + 1) % PRIORITY_CYCLE.length];
+}
 
 interface TopicFormProps {
   initial: Partial<Topic>;
@@ -201,6 +215,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
+  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
 
   const { data: allTopicsData, isLoading } = useGetAllTopics();
   const topics: Topic[] = (allTopicsData?.topics?.[storageKey] as Topic[] | undefined) ?? [];
@@ -216,6 +231,25 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
   const saveTopicsToServer = useCallback((updated: Topic[]) => {
     upsertTopics({ storageKey, data: { topics: updated } });
   }, [storageKey, upsertTopics]);
+
+  const saveTopicsForRow = useCallback((updated: Topic[], topicId: string) => {
+    setSavingIds(prev => new Set(prev).add(topicId));
+    upsertTopics(
+      { storageKey, data: { topics: updated } },
+      {
+        onSettled: () => {
+          setSavingIds(prev => {
+            const next = new Set(prev);
+            next.delete(topicId);
+            return next;
+          });
+        },
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetAllTopicsQueryKey() });
+        },
+      },
+    );
+  }, [storageKey, upsertTopics, queryClient]);
 
   const addTopic = (data: Omit<Topic, "id">) => {
     const updated = [...topics, { ...data, id: generateId() }];
@@ -236,12 +270,31 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
     saveTopicsToServer(updated);
   };
 
+  const cycleTopicStatus = (topic: Topic) => {
+    const updated = topics.map(t => t.id === topic.id ? { ...t, status: cycleStatus(t.status) } : t);
+    saveTopicsForRow(updated, topic.id);
+  };
+
+  const cycleTopicPriority = (topic: Topic) => {
+    const updated = topics.map(t => t.id === topic.id ? { ...t, priority: cyclePriority(t.priority) } : t);
+    saveTopicsForRow(updated, topic.id);
+  };
+
   const handleExport = () => {
     const csv = generateSubjectCSV(topics, subjectLabel, parentLabel);
     if (!csv) return;
-    const slug = subjectLabel.toLowerCase().replace(/\s+/g, "-");
-    downloadCSV(csv, `${slug}-revision-april-2026.csv`);
+    const subjectSlug = subjectLabel.toLowerCase().replace(/\s+/g, "-");
+    const start = getScheduleStartDate();
+    const dateSlug = start.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+      .toLowerCase()
+      .replace(/\s+/g, "-");
+    downloadCSV(csv, `${subjectSlug}-revision-${dateSlug}.csv`);
   };
+
+  const scheduleStart = getScheduleStartDate();
+  const scheduleEnd = getScheduleEndDate(scheduleStart);
+  const scheduleStartStr = scheduleStart.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const scheduleEndStr = scheduleEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
   const notStarted = topics.filter(t => t.status === "Not Started").length;
   const highPriority = topics.filter(t => t.priority === "High").length;
@@ -298,7 +351,7 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
         <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 flex items-start gap-2 text-sm text-blue-700">
           <Calendar className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
-            <strong>{topics.length}</strong> topics spread across <strong>April 1–30, 2026</strong>.
+            <strong>{topics.length}</strong> topics spread across <strong>{scheduleStartStr} – {scheduleEndStr}</strong>.
             Dates in <strong>YYYY-MM-DD</strong> format (Notion-ready). Sorted High → Medium → Low priority.
             Revision date = +14 days.
           </span>
@@ -323,9 +376,33 @@ export default function TopicManager({ storageKey, subjectLabel, parentLabel, ac
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm text-foreground">{topic.name}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[topic.status]}`}>{topic.status}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${PRIORITY_COLORS[topic.priority]}`}>{topic.priority}</span>
+                    <button
+                      type="button"
+                      title="Click to cycle status"
+                      onClick={() => cycleTopicStatus(topic)}
+                      disabled={savingIds.has(topic.id)}
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium cursor-pointer hover:opacity-75 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${STATUS_COLORS[topic.status]}`}
+                      data-testid={`pill-status-${topic.id}`}
+                    >
+                      {topic.status}
+                    </button>
+                    <button
+                      type="button"
+                      title="Click to cycle priority"
+                      onClick={() => cycleTopicPriority(topic)}
+                      disabled={savingIds.has(topic.id)}
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium cursor-pointer hover:opacity-75 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed ${PRIORITY_COLORS[topic.priority]}`}
+                      data-testid={`pill-priority-${topic.id}`}
+                    >
+                      {topic.priority}
+                    </button>
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${DIFFICULTY_COLORS[topic.difficultyLevel]}`}>{topic.difficultyLevel}</span>
+                    {savingIds.has(topic.id) && (
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Saving…
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
                     {topic.universityLecturer && <span>{topic.universityLecturer}</span>}
