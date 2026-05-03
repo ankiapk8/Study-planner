@@ -259,7 +259,7 @@ export default function Home() {
       changed = true;
     }
     if (changed) setCalendarKey(k => k + 1);
-  }, [user, prefsData]);
+  }, [prefsData]);
 
   const startLabel = startDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const endLabel = endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
