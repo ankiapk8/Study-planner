@@ -1,6 +1,5 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useLocation } from "wouter";
-import { useAuth } from "@workspace/replit-auth-web";
 import { useQueryClient } from "@tanstack/react-query";
 import CalendarView from "@/components/calendar-view";
 import {
@@ -36,7 +35,7 @@ import {
 } from "@workspace/api-client-react";
 import {
   BookOpen, ChevronRight, ChevronDown, Download, FileSpreadsheet, CheckCircle2, Files,
-  Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp, LogOut, User,
+  Loader2, BarChart3, Target, AlertCircle, Clock, TrendingUp,
   HardDriveDownload, HardDriveUpload, ShieldCheck, TriangleAlert, Settings, Flame,
   ChevronUp, X,
 } from "lucide-react";
@@ -135,7 +134,6 @@ export default function Home() {
   const [exportAllState, setExportAllState] = useState<ExportMode>("idle");
   const [exportSepState, setExportSepState] = useState<ExportMode>("idle");
   const [downloadProgress, setDownloadProgress] = useState<string[]>([]);
-  const { user, logout } = useAuth();
   const queryClient = useQueryClient();
 
   const { data: allTopicsData } = useGetAllTopics();
@@ -192,7 +190,7 @@ export default function Home() {
   const [calendarKey, setCalendarKey] = useState(0);
 
   const { data: prefsData } = useGetPreferences({
-    query: { queryKey: ["preferences", user?.id], enabled: !!user },
+    query: { queryKey: ["preferences"], enabled: true },
   });
   const { mutate: upsertPrefs } = useUpsertPreferences();
   const prefsSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -223,9 +221,9 @@ export default function Home() {
 
   const prefsAppliedForRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!user || !prefsData) return;
-    if (prefsAppliedForRef.current === user.id) return;
-    prefsAppliedForRef.current = user.id;
+    if (!prefsData) return;
+    if (prefsAppliedForRef.current === "applied") return;
+    prefsAppliedForRef.current = "applied";
     if (prefsSyncTimerRef.current) {
       clearTimeout(prefsSyncTimerRef.current);
       prefsSyncTimerRef.current = null;
@@ -422,12 +420,9 @@ export default function Home() {
     }
   };
 
-  const displayName = (() => {
-    try { return localStorage.getItem("settings-display-name") || null; } catch { return null; }
+  const userName = (() => {
+    try { return localStorage.getItem("settings-display-name") || "Student"; } catch { return "Student"; }
   })();
-
-  const userName = displayName ??
-    (user?.firstName ? `${user.firstName}${user.lastName ? " " + user.lastName : ""}` : user?.email ?? "Student");
 
   return (
     <div className="min-h-screen bg-background pb-4">
@@ -452,33 +447,16 @@ export default function Home() {
           </div>
         )}
 
-        {/* User bar */}
-        {user && (
-          <div className="flex items-center justify-between mb-6 bg-white rounded-xl border border-border shadow-sm px-4 py-2.5">
-            <div className="flex items-center gap-2.5">
-              {user.profileImageUrl ? (
-                <img src={user.profileImageUrl} alt="avatar" className="w-8 h-8 rounded-full" />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                  <User className="w-4 h-4 text-primary" />
-                </div>
-              )}
-              <div>
-                <p className="text-sm font-medium text-foreground leading-none">{userName}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Final Year Medicine</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button size="sm" variant="ghost" onClick={() => setLocation("/settings")} className="gap-1.5 text-xs text-muted-foreground">
-                <Settings className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Settings</span>
-              </Button>
-              <Button size="sm" variant="ghost" onClick={logout} className="gap-1.5 text-xs text-muted-foreground">
-                <LogOut className="w-3.5 h-3.5" /> Sign Out
-              </Button>
-            </div>
+        <div className="flex items-center justify-between mb-6 bg-white rounded-xl border border-border shadow-sm px-4 py-2.5">
+          <div>
+            <p className="text-sm font-medium text-foreground leading-none">{userName}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Final Year Medicine</p>
           </div>
-        )}
+          <Button size="sm" variant="ghost" onClick={() => setLocation("/settings")} className="gap-1.5 text-xs text-muted-foreground">
+            <Settings className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Settings</span>
+          </Button>
+        </div>
 
         {/* Header */}
         <div className="mb-8 text-center">
